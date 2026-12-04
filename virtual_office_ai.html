@@ -1,0 +1,2729 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Virtual Office AI — Multi-Agent 2D Pixel Workspace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            pixel: ['"Press Start 2P"', 'monospace'],
+          },
+          colors: {
+            office: {
+              bg: '#0b0f19',
+              panel: '#111827',
+              card: '#1e293b',
+              border: '#283548',
+              accent: '#6366f1',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0b0f19;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f19; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Markdown Content Styling */
+    .md-body h1, .md-body h2, .md-body h3 { font-weight: 700; color: #f8fafc; margin: 0.65rem 0 0.35rem; }
+    .md-body h1 { font-size: 1.1rem; }
+    .md-body h2 { font-size: 1rem; }
+    .md-body h3 { font-size: 0.92rem; }
+    .md-body p { margin-bottom: 0.5rem; line-height: 1.6; }
+    .md-body p:last-child { margin-bottom: 0; }
+    .md-body ul { list-style-type: disc; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+    .md-body ol { list-style-type: decimal; padding-left: 1.25rem; margin-bottom: 0.5rem; }
+    .md-body li { margin-bottom: 0.2rem; line-height: 1.55; }
+    .md-body blockquote {
+      border-left: 3px solid #6366f1;
+      padding-left: 0.75rem;
+      color: #94a3b8;
+      font-style: italic;
+      margin: 0.5rem 0;
+    }
+    .md-body code.inline-code {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(99, 102, 241, 0.16);
+      color: #a5b4fc;
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.3rem;
+      font-size: 0.82em;
+    }
+    .md-body pre {
+      background: #070a12;
+      border: 1px solid #1e293b;
+      border-radius: 0.5rem;
+      overflow-x: auto;
+      margin: 0.5rem 0;
+    }
+    .md-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.5rem 0;
+      font-size: 0.8rem;
+    }
+    .md-body th, .md-body td {
+      border: 1px solid #334155;
+      padding: 0.35rem 0.5rem;
+      text-align: left;
+    }
+    .md-body th { background: #1e293b; color: #e2e8f0; }
+
+    /* HTML Overlay Crisp Tags */
+    .entity-overlay {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      will-change: left, top;
+    }
+    @keyframes floatBob {
+      0%, 100% { transform: translate(-50%, -100%) translateY(0px); }
+      50% { transform: translate(-50%, -100%) translateY(-4px); }
+    }
+    .bubble-float {
+      animation: floatBob 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-office-bg text-slate-100 select-none lg:overflow-hidden">
+
+  <!-- OPTIONAL PIN LOCK SCREEN -->
+  <div id="pinLockModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/95 backdrop-blur-md p-4">
+    <div class="w-full max-w-xs bg-office-panel border border-office-border rounded-2xl p-6 shadow-2xl text-center">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+      </div>
+      <h2 class="font-pixel text-xs text-indigo-300 mb-1">VIRTUAL OFFICE</h2>
+      <p class="text-xs text-slate-400 mb-4">Masukkan PIN akses workspace</p>
+      <div id="pinDots" class="flex justify-center gap-2.5 mb-4">
+        <span class="w-3 h-3 rounded-full bg-slate-700"></span>
+        <span class="w-3 h-3 rounded-full bg-slate-700"></span>
+        <span class="w-3 h-3 rounded-full bg-slate-700"></span>
+        <span class="w-3 h-3 rounded-full bg-slate-700"></span>
+      </div>
+      <p id="pinError" class="text-xs text-rose-400 h-4 mb-2"></p>
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <button onclick="pressPin('1')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">1</button>
+        <button onclick="pressPin('2')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">2</button>
+        <button onclick="pressPin('3')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">3</button>
+        <button onclick="pressPin('4')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">4</button>
+        <button onclick="pressPin('5')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">5</button>
+        <button onclick="pressPin('6')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">6</button>
+        <button onclick="pressPin('7')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">7</button>
+        <button onclick="pressPin('8')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">8</button>
+        <button onclick="pressPin('9')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">9</button>
+        <button onclick="clearPin()" class="py-2.5 rounded-xl bg-slate-800/70 hover:bg-slate-700 text-xs text-slate-400">CLR</button>
+        <button onclick="pressPin('0')" class="py-2.5 rounded-xl bg-office-card hover:bg-slate-700 font-mono text-sm font-semibold">0</button>
+        <button onclick="unlockDemoBypass()" class="py-2.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 text-[10px] text-indigo-300 font-semibold">1234</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER BAR -->
+  <header class="h-14 shrink-0 bg-office-panel border-b border-office-border px-3 sm:px-5 flex items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center shrink-0">
+        <span class="font-pixel text-[10px] text-indigo-400">VO</span>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="font-semibold text-sm sm:text-base text-white truncate">Virtual Office AI</h1>
+          <span id="modeBadge" class="px-2 py-0.5 text-[10px] font-mono rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">DEMO MODE</span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden sm:block truncate">60 FPS HiDPI Workspace • Multi-Agent &amp; Multi-LLM</p>
+      </div>
+    </div>
+
+    <!-- Header Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button onclick="openMemoryModal()" title="Global Shared Memory (Robot MEMORY)" class="px-2.5 py-1.5 rounded-lg bg-office-card hover:bg-slate-700 border border-office-border text-xs font-medium text-cyan-300 flex items-center gap-1.5 transition">
+        <span>🧠</span>
+        <span class="hidden md:inline">Memory</span>
+        <span id="memoryStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+      </button>
+
+      <button onclick="openBackupModal()" title="Backup & Restore JSON" class="px-2.5 py-1.5 rounded-lg bg-office-card hover:bg-slate-700 border border-office-border text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+        <span>💾</span>
+        <span class="hidden md:inline">Backup</span>
+      </button>
+
+      <button id="soundToggleBtn" onclick="toggleSound()" title="Suara Retro Web Audio" class="p-1.5 rounded-lg bg-office-card hover:bg-slate-700 border border-office-border text-slate-300 transition">
+        <span id="soundIcon">🔇</span>
+      </button>
+
+      <button id="lockNowBtn" onclick="lockWorkspaceNow()" title="Kunci Layar" class="hidden p-1.5 rounded-lg bg-office-card hover:bg-slate-700 border border-office-border text-slate-300 transition">
+        <span>🔒</span>
+      </button>
+
+      <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition">
+        <span>⚙️</span>
+        <span>Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MOBILE VIEW SWITCHER -->
+  <div class="lg:hidden flex border-b border-office-border bg-office-panel/90 px-3 py-1.5 gap-2 shrink-0">
+    <button id="tabBtnOffice" onclick="setMobileTab('both')" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">🏢 Split View</button>
+    <button id="tabBtnCanvas" onclick="setMobileTab('office')" class="flex-1 py-1.5 rounded-lg text-xs font-medium bg-office-card text-slate-300 transition">🎮 Kantor 2D</button>
+    <button id="tabBtnChat" onclick="setMobileTab('chat')" class="flex-1 py-1.5 rounded-lg text-xs font-medium bg-office-card text-slate-300 transition">💬 Chat Agen</button>
+  </div>
+
+  <!-- MAIN WORKSPACE SPLIT LAYOUT -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+
+    <!-- LEFT PANEL: 60 FPS HiDPI PIXEL OFFICE STAGE -->
+    <section id="officeSection" class="w-full lg:w-[56%] xl:w-[58%] flex flex-col border-b lg:border-b-0 lg:border-r border-office-border bg-[#080c14] p-2.5 sm:p-4 shrink-0 lg:shrink lg:h-full">
+      <!-- Office Quick Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-slate-400 text-[11px]">Pilih Agen:</span>
+          <button onclick="selectAgent('cs')" data-agent-pill="cs" class="agent-pill px-2.5 py-1 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/40 font-medium text-[11px]">CS_AGENT</button>
+          <button onclick="selectAgent('dev')" data-agent-pill="dev" class="agent-pill px-2.5 py-1 rounded-md bg-office-card text-slate-300 border border-office-border font-medium text-[11px]">DEV_AGENT</button>
+          <button onclick="selectAgent('art')" data-agent-pill="art" class="agent-pill px-2.5 py-1 rounded-md bg-office-card text-slate-300 border border-office-border font-medium text-[11px]">ART_AGENT</button>
+          <button onclick="selectAgent('adm')" data-agent-pill="adm" class="agent-pill px-2.5 py-1 rounded-md bg-office-card text-slate-300 border border-office-border font-medium text-[11px]">ADM_AGENT</button>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] text-slate-400">
+          <button onclick="sendOwnerToSofa()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Duduk santai di sofa">🛋️ Sofa</button>
+          <span id="ownerStateText" class="font-mono text-[10px] text-indigo-300">YOU: AKTIF</span>
+        </div>
+      </div>
+
+      <!-- STRICT 16:10 ASPECT RATIO VIEWPORT WRAPPER (ANTI-GEPENG ON ALL SCREENS) -->
+      <div id="canvasViewport" class="relative w-full flex-1 flex items-center justify-center min-h-[220px]">
+        <div id="stageBox" class="relative overflow-hidden rounded-xl border-2 border-slate-800 shadow-2xl bg-[#161e2e]" style="aspect-ratio: 16 / 10; width: 100%; max-width: 100%; max-height: 100%;">
+          <canvas id="officeCanvas" class="block w-full h-full cursor-pointer"></canvas>
+          <!-- CRISP ANTI-BLUR HTML OVERLAY -->
+          <div id="htmlOverlay" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+        </div>
+      </div>
+
+      <!-- Office Footer Controls Hint -->
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <div class="flex items-center gap-3">
+          <span>🕹️ <strong class="text-slate-300">WASD / Panah</strong> atau <strong class="text-slate-300">Klik Lantai</strong></span>
+          <span>🛋️ Idle 6 dtk → duduk di sofa</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openAgentCustomizeModal()" class="text-indigo-400 hover:text-indigo-300 underline">Avatar &amp; Kustom PNG</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: AGENT CHAT & MODULAR SKILLS WORKSPACE -->
+    <section id="chatSection" class="w-full lg:w-[44%] xl:w-[42%] flex flex-col bg-office-panel flex-1 min-h-[480px] lg:min-h-0 lg:h-full">
+
+      <!-- Active Agent Header -->
+      <div class="p-3 border-b border-office-border bg-office-panel/95 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="activeAgentAvatarBox" class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h2 id="activeAgentName" class="font-bold text-sm text-white truncate">CS_AGENT</h2>
+              <span id="activeAgentGenderBadge" class="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-mono">♂</span>
+            </div>
+            <p id="activeAgentRole" class="text-[11px] text-slate-400 truncate">Customer Support &amp; Operational</p>
+          </div>
+        </div>
+
+        <!-- Quick Model Selector & Clear Chat -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select id="quickModelSelect" onchange="handleQuickModelChange(this.value)" title="Pilih Provider & Model untuk Agen ini" class="max-w-[145px] sm:max-w-[175px] bg-office-card border border-office-border rounded-lg px-2 py-1 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-indigo-500">
+          </select>
+          <button onclick="clearActiveChat()" title="Hapus Riwayat Chat Agen Ini" class="p-1.5 rounded-lg bg-office-card hover:bg-rose-950/60 border border-office-border text-slate-400 hover:text-rose-300 transition">
+            🗑️
+          </button>
+        </div>
+      </div>
+
+      <!-- EXPANDABLE MODULAR AGENT SKILLS BAR -->
+      <div class="border-b border-office-border bg-slate-900/70 px-3 py-2 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="toggleSkillsDrawer()" class="flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200">
+            <span>⚡ Agent Skills</span>
+            <span id="activeSkillsCount" class="px-1.5 py-0.2 rounded-full bg-indigo-500/20 text-indigo-300 font-mono text-[10px]">2 aktif</span>
+            <span id="skillsChevron" class="text-[10px] text-slate-400">▼</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <span id="contextWindowBadge" class="text-[10px] font-mono text-slate-400" title="Sliding Window Context">Ctx: 12 msg</span>
+            <button onclick="openAddSkillModal()" class="text-[11px] px-2 py-0.5 rounded bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 transition">+ Skill</button>
+          </div>
+        </div>
+
+        <!-- Skills Pill Strip (Always visible compact toggles) -->
+        <div id="skillsStrip" class="mt-2 flex flex-wrap gap-1.5"></div>
+
+        <!-- Expanded Skill Details & Prompt Editor -->
+        <div id="skillsDrawer" class="hidden mt-2.5 pt-2.5 border-t border-slate-800 space-y-2 max-h-44 overflow-y-auto select-text"></div>
+      </div>
+
+      <!-- CHAT MESSAGES STREAM -->
+      <div id="chatMessages" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 select-text"></div>
+
+      <!-- IMAGE ATTACHMENT PREVIEW BAR -->
+      <div id="imagePreviewBar" class="hidden px-3 py-2 bg-slate-900 border-t border-office-border flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img id="imagePreviewThumb" src="" alt="Attachment" class="w-11 h-11 rounded-lg object-cover border border-slate-700" />
+          <div class="min-w-0">
+            <p id="imagePreviewName" class="text-xs font-medium text-slate-200 truncate">screenshot.png</p>
+            <p class="text-[10px] text-cyan-400">Gambar siap dikirim (Multimodal Vision)</p>
+          </div>
+        </div>
+        <button onclick="clearPendingImage()" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 text-xs">✕ Hapus</button>
+      </div>
+
+      <!-- CHAT COMPOSER INPUT -->
+      <div class="p-3 border-t border-office-border bg-office-panel shrink-0">
+        <div class="flex items-end gap-2 bg-office-card border border-office-border focus-within:border-indigo-500 rounded-xl p-2 transition">
+          <input type="file" id="imageFileInput" accept="image/*" class="hidden" onchange="handleImageFileSelect(event)" />
+          <button onclick="document.getElementById('imageFileInput').click()" title="Upload Gambar atau Paste Screenshot (Ctrl+V)" class="p-2 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-cyan-300 transition shrink-0">
+            🖼️
+          </button>
+          <textarea id="chatInput" rows="1" placeholder="Tulis perintah ke agen... (bisa Paste gambar Ctrl+V)" class="flex-1 bg-transparent text-sm text-slate-100 placeholder-slate-500 resize-none focus:outline-none max-h-28 py-1.5 leading-snug select-text"></textarea>
+          <button id="sendBtn" onclick="sendChatMessage()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+            <span>Kirim</span>
+            <span>➤</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. SETTINGS MODAL (Multi-API, Per-Agent Model, Telegram, Character Mode, PIN) -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-4">
+    <div class="w-full max-w-2xl bg-office-panel border border-office-border rounded-2xl shadow-2xl flex flex-col max-h-[90vh] select-text">
+      <div class="px-5 py-3.5 border-b border-office-border flex items-center justify-between">
+        <h3 class="font-bold text-base text-white flex items-center gap-2">⚙️ Pengaturan Workspace &amp; Multi-LLM</h3>
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <!-- Settings Tabs -->
+      <div class="flex border-b border-office-border px-4 bg-slate-900/50 text-xs font-medium overflow-x-auto">
+        <button onclick="switchSettingsTab('apis')" data-stab="apis" class="stab-btn px-3.5 py-2.5 border-b-2 border-indigo-500 text-indigo-300 whitespace-nowrap">🔑 Multi-API &amp; Model</button>
+        <button onclick="switchSettingsTab('telegram')" data-stab="telegram" class="stab-btn px-3.5 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">✈️ Bot Telegram</button>
+        <button onclick="switchSettingsTab('appearance')" data-stab="appearance" class="stab-btn px-3.5 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">🎨 Karakter &amp; PIN</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 flex-1 text-xs">
+        <!-- TAB A: MULTI-API & FALLBACK -->
+        <div id="stab-apis" class="stab-panel space-y-4">
+          <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-200 leading-relaxed">
+            <strong>Multi-Provider &amp; Auto-Fallback:</strong> Masukkan 1 atau lebih API Key di bawah. Jika provider utama suatu agen terkena <em>rate limit</em> atau error, sistem otomatis beralih ke provider lain yang memiliki API Key aktif. Jika semua kosong, <strong>Demo Mode</strong> aktif otomatis.
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <div class="p-3.5 rounded-xl bg-office-card border border-office-border space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="font-semibold text-white">1. Google Gemini API Key</label>
+                <span class="text-[10px] font-mono text-emerald-400">Mendukung Vision + Teks</span>
+              </div>
+              <input id="cfgGeminiKey" type="password" placeholder="AIzaSy..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-xs text-white focus:border-indigo-500 focus:outline-none" />
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-office-card border border-office-border space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="font-semibold text-white">2. Groq API Key (Ultra-Fast Inference)</label>
+                <span class="text-[10px] font-mono text-cyan-400">Llama 3.3 &amp; Llama 4 Vision</span>
+              </div>
+              <input id="cfgGroqKey" type="password" placeholder="gsk_..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-xs text-white focus:border-indigo-500 focus:outline-none" />
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-office-card border border-office-border space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="font-semibold text-white">3. OpenRouter API Key (All-in-One Models)</label>
+                <span class="text-[10px] font-mono text-purple-400">DeepSeek, Claude, GPT, Gemini</span>
+              </div>
+              <input id="cfgOpenRouterKey" type="password" placeholder="sk-or-v1-..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-xs text-white focus:border-indigo-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Per-Agent Model Routing & Sliding Window -->
+          <div class="p-3.5 rounded-xl bg-office-card border border-office-border space-y-3">
+            <h4 class="font-semibold text-white">Routing Model Spesifik per Agen</h4>
+            <div id="perAgentRoutingList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+            <div class="pt-2 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="cfgAutoFallback" type="checkbox" class="rounded accent-indigo-500" />
+                <span class="text-slate-200">Aktifkan <strong>Auto-Fallback</strong> antar API</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-slate-400">Sliding Window:</span>
+                <input id="cfgWindowSize" type="number" min="4" max="30" class="w-16 bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-center text-white" />
+                <span class="text-slate-400">pesan</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB B: ONE-WAY TELEGRAM BOT -->
+        <div id="stab-telegram" class="stab-panel hidden space-y-4">
+          <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-200 leading-relaxed">
+            <strong>Koneksi 1 Arah (VO AI → Telegram):</strong> Kirim balasan agen, kode, atau ringkasan langsung ke akun/grup Telegram Anda dengan 1 klik tanpa konflik polling server.
+          </div>
+
+          <div class="space-y-3 p-4 rounded-xl bg-office-card border border-office-border">
+            <div>
+              <label class="block font-semibold text-white mb-1">Telegram Bot Token (dari @BotFather)</label>
+              <input id="cfgTgToken" type="password" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-xs text-white focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-semibold text-white mb-1">Chat ID Tujuan (dari @userinfobot)</label>
+              <input id="cfgTgChatId" type="text" placeholder="Contoh: 987654321 atau -100123456789" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-xs text-white focus:border-sky-500 focus:outline-none" />
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer pt-1">
+              <input id="cfgTgAutoForward" type="checkbox" class="rounded accent-sky-500" />
+              <span class="text-slate-200">Otomatis teruskan setiap jawaban AI ke Telegram</span>
+            </label>
+            <div class="pt-2 flex items-center gap-2">
+              <button onclick="testTelegramConnection()" id="testTgBtn" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">✈️ Test Kirim Pesan</button>
+              <span id="tgTestStatus" class="text-xs text-slate-400"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB C: APPEARANCE, SPRITE MODE & PIN -->
+        <div id="stab-appearance" class="stab-panel hidden space-y-4">
+          <div class="p-4 rounded-xl bg-office-card border border-office-border space-y-3">
+            <h4 class="font-semibold text-white">Mode Render Karakter Kantor</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="p-3 rounded-xl border border-slate-700 bg-slate-900/70 flex items-start gap-2.5 cursor-pointer">
+                <input type="radio" name="spriteModeRadio" value="chibi" class="mt-0.5 accent-indigo-500" />
+                <div>
+                  <p class="font-semibold text-white">Built-in Animated Chibi</p>
+                  <p class="text-[11px] text-slate-400 mt-0.5">Proporsi seragam (Owner &amp; 4 Agen), rambut comma-hair, dan animasi duduk di sofa.</p>
+                </div>
+              </label>
+              <label class="p-3 rounded-xl border border-slate-700 bg-slate-900/70 flex items-start gap-2.5 cursor-pointer">
+                <input type="radio" name="spriteModeRadio" value="custom" class="mt-0.5 accent-indigo-500" />
+                <div>
+                  <p class="font-semibold text-white">Custom Portraits (assets/ &amp; Upload)</p>
+                  <p class="text-[11px] text-slate-400 mt-0.5">Memuat <code class="text-indigo-300">assets/*.jpg</code> atau gambar upload dengan Auto Chroma-Key.</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-office-card border border-office-border space-y-3">
+            <h4 class="font-semibold text-white">Keamanan PIN Layar</h4>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="cfgPinEnabled" type="checkbox" class="rounded accent-indigo-500" />
+              <span class="text-slate-200">Aktifkan Layar Kunci PIN saat aplikasi dibuka</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <label class="text-slate-400">PIN 4 Digit:</label>
+              <input id="cfgPinCode" type="text" maxlength="4" pattern="\d{4}" placeholder="1234" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-center text-white" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-office-border bg-slate-900/60 flex justify-end gap-2">
+        <button onclick="closeModal('settingsModal')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300">Batal</button>
+        <button onclick="saveSettingsFromModal()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Simpan Pengaturan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. SHARED MEMORY MODAL (ROBOT MEMORY) -->
+  <div id="memoryModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-4">
+    <div class="w-full max-w-lg bg-office-panel border border-office-border rounded-2xl shadow-2xl flex flex-col max-h-[88vh] select-text">
+      <div class="px-5 py-3.5 border-b border-office-border flex items-center justify-between">
+        <h3 class="font-bold text-sm sm:text-base text-cyan-300 flex items-center gap-2">🧠 Global Shared Memory (Robot MEMORY)</h3>
+        <button onclick="closeModal('memoryModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 overflow-y-auto text-xs">
+        <p class="text-slate-400 leading-relaxed">
+          Informasi di sini dibaca otomatis oleh <strong>semua agen</strong> (CS, DEV, ART, ADM) agar Anda tidak perlu mengulang konteks profil, gaya bahasa, atau proyek aktif Anda.
+        </p>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input id="memEnabledInput" type="checkbox" class="rounded accent-cyan-500" />
+          <span class="font-medium text-slate-200">Suntikkan Shared Memory ke semua prompt agen</span>
+        </label>
+        <textarea id="memContentInput" rows="8" placeholder="Contoh:&#10;- Nama Owner: Yudha&#10;- Bahasa utama: Bahasa Indonesia profesional & santai&#10;- Fokus kerja: Otomasi bot Qiscus/Telegram, pengembangan web, dan aset microstock." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs text-slate-100 leading-relaxed focus:border-cyan-500 focus:outline-none"></textarea>
+      </div>
+      <div class="px-5 py-3 border-t border-office-border flex justify-end gap-2">
+        <button onclick="closeModal('memoryModal')" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Batal</button>
+        <button onclick="saveSharedMemory()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white">Simpan Memory</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ADD / EDIT AGENT SKILL MODAL -->
+  <div id="skillModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-4">
+    <div class="w-full max-w-md bg-office-panel border border-office-border rounded-2xl shadow-2xl flex flex-col select-text">
+      <div class="px-5 py-3.5 border-b border-office-border flex items-center justify-between">
+        <h3 id="skillModalTitle" class="font-bold text-sm text-white">⚡ Tambah Skill Agen</h3>
+        <button onclick="closeModal('skillModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="editSkillId" />
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Nama Skill</label>
+          <input id="skillNameInput" type="text" placeholder="Contoh: Generator 49 Keyword Microstock" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:border-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Instruksi / SOP Skill</label>
+          <textarea id="skillPromptInput" rows="5" placeholder="Tulis aturan spesifik yang harus diikuti agen saat skill ini aktif..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white leading-relaxed focus:border-indigo-500 focus:outline-none"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-office-border flex justify-end gap-2">
+        <button onclick="closeModal('skillModal')" class="px-3.5 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Batal</button>
+        <button onclick="saveSkillForm()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Simpan Skill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. AGENT AVATAR & SYSTEM PROMPT CUSTOMIZER MODAL -->
+  <div id="agentCustomizeModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-4">
+    <div class="w-full max-w-lg bg-office-panel border border-office-border rounded-2xl shadow-2xl flex flex-col max-h-[88vh] select-text">
+      <div class="px-5 py-3.5 border-b border-office-border flex items-center justify-between">
+        <h3 class="font-bold text-sm text-white">🎭 Kustomisasi Agen &amp; Upload Portrait</h3>
+        <button onclick="closeModal('agentCustomizeModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <p class="text-slate-400">Upload portrait PNG/JPG kustom (background polos otomatis dihapus dengan <em>Auto Chroma-Key</em>) atau ubah dasar kepribadian agen.</p>
+        <div id="agentCustomCards" class="space-y-3"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-office-border flex justify-end">
+        <button onclick="closeModal('agentCustomizeModal')" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. BACKUP & RESTORE JSON MODAL -->
+  <div id="backupModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-4">
+    <div class="w-full max-w-md bg-office-panel border border-office-border rounded-2xl shadow-2xl flex flex-col select-text">
+      <div class="px-5 py-3.5 border-b border-office-border flex items-center justify-between">
+        <h3 class="font-bold text-sm text-white">💾 Backup &amp; Restore Workspace (.json)</h3>
+        <button onclick="closeModal('backupModal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <p class="text-slate-400 leading-relaxed">
+          Simpan seluruh riwayat chat, konfigurasi <em>Skills</em>, <em>Shared Memory</em>, dan pengaturan ke dalam 1 file <code class="text-indigo-300">.json</code> untuk dipindahkan antara PC dan HP.
+        </p>
+        <button onclick="exportWorkspaceJson()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center justify-center gap-2 transition">
+          <span>⬇️ Export Full Workspace (.json)</span>
+        </button>
+        <div class="border-t border-slate-800 pt-3">
+          <label class="block font-semibold text-slate-300 mb-1.5">Import dari File Backup (.json)</label>
+          <input type="file" id="importJsonInput" accept=".json,application/json" onchange="importWorkspaceJson(event)" class="w-full text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:text-xs file:font-semibold hover:file:bg-indigo-500" />
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-office-border flex justify-end">
+        <button onclick="closeModal('backupModal')" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT DATA, PROVIDERS & PERSISTENT STATE
+    // =========================================================================
+    const STORAGE_KEY = 'virtual_office_ai_v4';
+
+    const MODEL_CATALOG = [
+      { id: 'gemini:gemini-2.5-flash', provider: 'gemini', model: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Vision)', vision: true },
+      { id: 'gemini:gemini-2.5-pro', provider: 'gemini', model: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Vision)', vision: true },
+      { id: 'gemini:gemini-2.0-flash', provider: 'gemini', model: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (Vision)', vision: true },
+      { id: 'groq:llama-3.3-70b-versatile', provider: 'groq', model: 'llama-3.3-70b-versatile', label: 'Groq • Llama 3.3 70B', vision: false },
+      { id: 'groq:llama-3.1-8b-instant', provider: 'groq', model: 'llama-3.1-8b-instant', label: 'Groq • Llama 3.1 8B Fast', vision: false },
+      { id: 'groq:meta-llama/llama-4-scout-17b-16e-instruct', provider: 'groq', model: 'meta-llama/llama-4-scout-17b-16e-instruct', label: 'Groq • Llama 4 Scout (Vision)', vision: true },
+      { id: 'openrouter:google/gemini-2.5-flash', provider: 'openrouter', model: 'google/gemini-2.5-flash', label: 'OpenRouter • Gemini 2.5 Flash', vision: true },
+      { id: 'openrouter:deepseek/deepseek-chat-v3-0324', provider: 'openrouter', model: 'deepseek/deepseek-chat-v3-0324', label: 'OpenRouter • DeepSeek V3', vision: false },
+      { id: 'openrouter:anthropic/claude-3.5-sonnet', provider: 'openrouter', model: 'anthropic/claude-3.5-sonnet', label: 'OpenRouter • Claude 3.5 Sonnet', vision: true },
+      { id: 'openrouter:openai/gpt-4o-mini', provider: 'openrouter', model: 'openai/gpt-4o-mini', label: 'OpenRouter • GPT-4o Mini', vision: true }
+    ];
+
+    const DEFAULT_STATE = {
+      activeAgentId: 'cs',
+      soundEnabled: false,
+      spriteMode: 'chibi', // 'chibi' | 'custom'
+      pinEnabled: false,
+      pinCode: '1234',
+      settings: {
+        geminiKey: '',
+        groqKey: '',
+        openRouterKey: '',
+        autoFallback: true,
+        contextWindow: 12,
+        telegramToken: '',
+        telegramChatId: '',
+        telegramAutoForward: false
+      },
+      sharedMemory: {
+        enabled: true,
+        content: 'Owner adalah pengembang & kreator digital di Indonesia. Gunakan Bahasa Indonesia yang jelas, terstruktur, dan langsung ke solusi.'
+      },
+      agents: {
+        cs: {
+          id: 'cs',
+          name: 'CS_AGENT',
+          role: 'Customer Support & Operational',
+          gender: 'male',
+          accent: '#14b8a6',
+          assetPath: 'assets/cs.jpg',
+          customImage: null,
+          modelChoice: 'gemini:gemini-2.5-flash',
+          basePrompt: 'Kamu adalah CS_AGENT, spesialis layanan pelanggan dan operasional yang ramah, empatik, cekatan, dan solutif.',
+          skills: [
+            { id: 'cs-1', name: 'Greeting & Empathy SOP', enabled: true, prompt: 'Selalu awali balasan pelanggan dengan sapaan hangat, validasi kendala mereka dengan empati, dan berikan langkah penyelesaian bernomor yang mudah diikuti.' },
+            { id: 'cs-2', name: 'Network Troubleshooting Guide', enabled: true, prompt: 'Saat menangani keluhan koneksi/internet, cek secara berurutan: indikator lampu modem/ONT, restart perangkat 30 detik, pengecekan kabel patchcord, dan pengujian speedtest.' },
+            { id: 'cs-3', name: 'Ticket Escalation Template', enabled: false, prompt: 'Sertakan ringkasan tiket eskalasi di akhir jawaban dengan format: [ID/Nama Pelanggan] | [Kategori Gangguan] | [Langkah Awal] | [Prioritas].' }
+          ],
+          messages: [
+            { id: 'm-cs-0', role: 'assistant', text: 'Halo! **CS_AGENT** siap membantu operasional dan draf balasan pelanggan. Aktifkan *Skills* di atas sesuai kebutuhan ya!', ts: Date.now() }
+          ]
+        },
+        dev: {
+          id: 'dev',
+          name: 'DEV_AGENT',
+          role: 'Full-Stack & Automation Engineer',
+          gender: 'male',
+          accent: '#3b82f6',
+          assetPath: 'assets/dev.jpg',
+          customImage: null,
+          modelChoice: 'gemini:gemini-2.5-flash',
+          basePrompt: 'Kamu adalah DEV_AGENT, senior software engineer yang ahli dalam JavaScript, Python, HTML/CSS, API, dan otomasi bot.',
+          skills: [
+            { id: 'dev-1', name: 'Clean Code & Refactor', enabled: true, prompt: 'Tulis kode yang modular, bersih, aman dari error (try/catch), dan sertakan komentar singkat pada bagian logika utama.' },
+            { id: 'dev-2', name: 'Bug Root-Cause Debugger', enabled: true, prompt: 'Jika diberikan error atau screenshot bug, identifikasi akar masalahnya terlebih dahulu sebelum memberikan kode perbaikan lengkap.' },
+            { id: 'dev-3', name: 'Web & Bot Automation Helper', enabled: false, prompt: 'Fokus pada efisiensi DOM, API webhook (Telegram/Qiscus), dan penanganan edge-case asinkron.' }
+          ],
+          messages: [
+            { id: 'm-dev-0', role: 'assistant', text: 'Siap! **DEV_AGENT** di meja teknis. Kirim kode atau *paste screenshot* error (`Ctrl+V`) untuk langsung saya analisis.', ts: Date.now() }
+          ]
+        },
+        art: {
+          id: 'art',
+          name: 'ART_AGENT',
+          role: 'Creative Director & Microstock SEO',
+          gender: 'female',
+          accent: '#ec4899',
+          assetPath: 'assets/art.jpg',
+          customImage: null,
+          modelChoice: 'gemini:gemini-2.5-flash',
+          basePrompt: 'Kamu adalah ART_AGENT, direktur kreatif visual dan spesialis aset microstock (Adobe Stock, Shutterstock, Freepik).',
+          skills: [
+            { id: 'art-1', name: '49 Microstock SEO Keywords', enabled: true, prompt: 'Saat diminta metadata microstock, buat Judul bahasa Inggris komersial (maks 70 karakter) dan tepat 49 keyword bahasa Inggris relevan dipisahkan koma, diurutkan dari relevansi tertinggi.' },
+            { id: 'art-2', name: 'Visual Prompt Architect', enabled: true, prompt: 'Susun prompt generator gambar secara detail mencakup subjek, pencahayaan, komposisi kamera, palet warna, dan gaya artistik.' },
+            { id: 'art-3', name: 'Brand & Style Guide', enabled: false, prompt: 'Berikan rekomendasi kode warna HEX, tipografi, dan hierarki visual yang harmonis.' }
+          ],
+          messages: [
+            { id: 'm-art-0', role: 'assistant', text: 'Hai! **ART_AGENT** siap merancang konsep visual, prompt gambar, atau *49 keyword SEO microstock*. Upload gambar juga bisa!', ts: Date.now() }
+          ]
+        },
+        adm: {
+          id: 'adm',
+          name: 'ADM_AGENT',
+          role: 'Executive Secretary & Operations',
+          gender: 'female',
+          accent: '#a855f7',
+          assetPath: 'assets/adm.jpg',
+          customImage: null,
+          modelChoice: 'gemini:gemini-2.5-flash',
+          basePrompt: 'Kamu adalah ADM_AGENT, sekretaris eksekutif yang rapi, terorganisir, dan ahli menyusun dokumen bisnis serta ringkasan.',
+          skills: [
+            { id: 'adm-1', name: 'Executive Summary & Action Items', enabled: true, prompt: 'Rangkum informasi panjang menjadi poin-poin inti dan akhiri dengan daftar Action Items beserta prioritasnya.' },
+            { id: 'adm-2', name: 'SOP & Document Writer', enabled: true, prompt: 'Gunakan format dokumen resmi dengan struktur: Tujuan, Ruang Lingkup, Prosedur Langkah-demi-Langkah, dan Catatan.' },
+            { id: 'adm-3', name: 'Task & Schedule Planner', enabled: false, prompt: 'Susun jadwal atau breakdown tugas dalam format tabel Markdown yang mudah dipantau.' }
+          ],
+          messages: [
+            { id: 'm-adm-0', role: 'assistant', text: 'Selamat datang! **ADM_AGENT** siap merapikan jadwal, SOP, dan ringkasan kerja Anda hari ini.', ts: Date.now() }
+          ]
+        }
+      }
+    };
+
+    let state = loadState();
+    let pendingImage = null; // { dataUrl, base64, mimeType, name }
+    let isGenerating = false;
+    let skillsExpanded = false;
+    let pinBuffer = '';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+          sharedMemory: { ...DEFAULT_STATE.sharedMemory, ...(parsed.sharedMemory || {}) },
+          agents: {
+            cs: { ...DEFAULT_STATE.agents.cs, ...(parsed.agents?.cs || {}) },
+            dev: { ...DEFAULT_STATE.agents.dev, ...(parsed.agents?.dev || {}) },
+            art: { ...DEFAULT_STATE.agents.art, ...(parsed.agents?.art || {}) },
+            adm: { ...DEFAULT_STATE.agents.adm, ...(parsed.agents?.adm || {}) },
+          }
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Penyimpanan penuh (coba hapus beberapa gambar lama).', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 2. WEB AUDIO RETRO SOUND EFFECTS
+    // =========================================================================
+    let audioCtx = null;
+    function playTone(freq = 520, duration = 0.06, type = 'triangle', vol = 0.04) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      saveState();
+      if (state.soundEnabled) playTone(660, 0.08, 'sine');
+    }
+
+    // =========================================================================
+    // 3. CUSTOM ASSET LOADER + AUTO CHROMA-KEY (FLOOD-FILL EDGE REMOVAL)
+    // =========================================================================
+    const processedSprites = {}; // agentId -> HTMLCanvasElement
+
+    function removeSolidBackground(img) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+
+      // Sample top-left corner pixel as background key color
+      const bgR = data[0], bgG = data[1], bgB = data[2], bgA = data[3];
+      if (bgA < 10) return c; // Already transparent PNG
+
+      const visited = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      let head = 0, tail = 0;
+
+      const tolerance = 58;
+      function matchesBg(idx) {
+        const dr = data[idx] - bgR;
+        const dg = data[idx + 1] - bgG;
+        const db = data[idx + 2] - bgB;
+        return (dr * dr + dg * dg + db * db) <= tolerance * tolerance;
+      }
+
+      // Seed border pixels
+      for (let x = 0; x < w; x++) {
+        queue[tail++] = x;
+        queue[tail++] = (h - 1) * w + x;
+      }
+      for (let y = 1; y < h - 1; y++) {
+        queue[tail++] = y * w;
+        queue[tail++] = y * w + (w - 1);
+      }
+
+      while (head < tail) {
+        const pos = queue[head++];
+        if (visited[pos]) continue;
+        visited[pos] = 1;
+        const idx = pos * 4;
+        if (!matchesBg(idx)) continue;
+        data[idx + 3] = 0; // Make transparent
+
+        const x = pos % w;
+        const y = (pos - x) / w;
+        if (x > 0 && !visited[pos - 1]) queue[tail++] = pos - 1;
+        if (x < w - 1 && !visited[pos + 1]) queue[tail++] = pos + 1;
+        if (y > 0 && !visited[pos - w]) queue[tail++] = pos - w;
+        if (y < h - 1 && !visited[pos + w]) queue[tail++] = pos + w;
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      return c;
+    }
+
+    function loadAllCustomSprites() {
+      Object.values(state.agents).forEach(agent => {
+        const src = agent.customImage || agent.assetPath;
+        if (!src) return;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          processedSprites[agent.id] = removeSolidBackground(img);
+          if (state.activeAgentId === agent.id) renderActiveAgentHeader();
+        };
+        img.onerror = () => {
+          delete processedSprites[agent.id];
+        };
+        img.src = src;
+      });
+    }
+
+    // =========================================================================
+    // 4. 60 FPS HiDPI OFFICE SIMULATION & STANDARDIZED CHIBI RENDERER
+    // =========================================================================
+    const LOGICAL_W = 960;
+    const LOGICAL_H = 600;
+
+    const canvas = document.getElementById('officeCanvas');
+    const ctx = canvas.getContext('2d');
+    const htmlOverlay = document.getElementById('htmlOverlay');
+
+    // Lounge Sofa Coordinates (Bottom-Right below MEMORY robot)
+    const SOFA = { x: 730, y: 430, w: 155, h: 74, seatX: 808, seatY: 452 };
+    const MEMORY_BOT = { x: 835, y: 235 };
+
+    // 4 Agent Desk Stations (Balanced 2x2 Left-Center Grid)
+    const DESKS = {
+      cs:  { x: 155, y: 195, monitorColor: '#14b8a6' },
+      dev: { x: 435, y: 195, monitorColor: '#3b82f6' },
+      art: { x: 155, y: 410, monitorColor: '#ec4899' },
+      adm: { x: 435, y: 410, monitorColor: '#a855f7' }
+    };
+
+    // Owner ("YOU") Physics & Idle State
+    const owner = {
+      x: 300,
+      y: 305,
+      targetX: 300,
+      targetY: 305,
+      speed: 225,
+      facing: 'down', // 'down' | 'up' | 'left' | 'right'
+      moving: false,
+      sitting: false,
+      autoSofaPending: false,
+      idleTimer: 0,
+      walkPhase: 0
+    };
+
+    const agentStates = {
+      cs:  { status: 'IDLE', bubble: '', bubbleTimer: 0, bobPhase: 0.2 },
+      dev: { status: 'IDLE', bubble: '', bubbleTimer: 0, bobPhase: 1.5 },
+      art: { status: 'IDLE', bubble: '', bubbleTimer: 0, bobPhase: 2.8 },
+      adm: { status: 'IDLE', bubble: '', bubbleTimer: 0, bobPhase: 4.1 }
+    };
+
+    const dustParticles = [];
+    const keysDown = {};
+    let globalClock = 0;
+
+    // HiDPI Resize Handler (Preserves 16:10 Uniform Scaling)
+    function resizeOfficeCanvas() {
+      const viewport = document.getElementById('canvasViewport');
+      const stageBox = document.getElementById('stageBox');
+      if (!viewport || !stageBox) return;
+
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const targetRatio = LOGICAL_W / LOGICAL_H; // 1.6
+      let finalW = vw;
+      let finalH = vw / targetRatio;
+
+      if (finalH > vh) {
+        finalH = vh;
+        finalW = vh * targetRatio;
+      }
+
+      stageBox.style.width = `${Math.floor(finalW)}px`;
+      stageBox.style.height = `${Math.floor(finalH)}px`;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.round(finalW * dpr);
+      canvas.height = Math.round(finalH * dpr);
+    }
+
+    window.addEventListener('resize', resizeOfficeCanvas);
+
+    // Keyboard & Pointer Input
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        keysDown[k] = true;
+        owner.sitting = false;
+        owner.autoSofaPending = false;
+        owner.idleTimer = 0;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      delete keysDown[e.key.toLowerCase()];
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+      const ly = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+
+      // Check MEMORY Robot Click
+      if (Math.hypot(lx - MEMORY_BOT.x, ly - MEMORY_BOT.y) < 48) {
+        playTone(680, 0.08, 'sine');
+        openMemoryModal();
+        return;
+      }
+
+      // Check Lounge Sofa Click
+      if (lx >= SOFA.x - 15 && lx <= SOFA.x + SOFA.w + 15 && ly >= SOFA.y - 25 && ly <= SOFA.y + SOFA.h + 15) {
+        sendOwnerToSofa();
+        return;
+      }
+
+      // Check Agent Desks Click
+      for (const [id, d] of Object.entries(DESKS)) {
+        if (Math.abs(lx - d.x) < 75 && Math.abs(ly - d.y) < 65) {
+          selectAgent(id);
+          owner.sitting = false;
+          owner.autoSofaPending = false;
+          owner.idleTimer = 0;
+          owner.targetX = d.x;
+          owner.targetY = d.y + 72;
+          playTone(540, 0.07, 'triangle');
+          return;
+        }
+      }
+
+      // Otherwise walk to floor position
+      owner.sitting = false;
+      owner.autoSofaPending = false;
+      owner.idleTimer = 0;
+      owner.targetX = Math.max(55, Math.min(LOGICAL_W - 55, lx));
+      owner.targetY = Math.max(115, Math.min(LOGICAL_H - 42, ly));
+      playTone(420, 0.04, 'sine', 0.025);
+    });
+
+    function sendOwnerToSofa() {
+      owner.sitting = false;
+      owner.autoSofaPending = true;
+      owner.targetX = SOFA.seatX;
+      owner.targetY = SOFA.seatY;
+      playTone(480, 0.06, 'sine', 0.03);
+    }
+
+    // -------------------------------------------------------------------------
+    // STANDARDIZED CHIBI CHARACTER RENDERER (100% UNIFORM SCALE FOR ALL!)
+    // -------------------------------------------------------------------------
+    /**
+     * Draws a crisp, expressive 2D pixel-styled chibi character at (cx, cy).
+     * Both Owner ("YOU") and all 4 AI Agents share identical head/body dimensions
+     * so there is zero size discrepancy across the office.
+     */
+    function drawStandardChibi(g, opts) {
+      const {
+        cx, cy,
+        roleType = 'owner', // 'owner' | 'cs' | 'dev' | 'art' | 'adm'
+        gender = 'male',
+        facing = 'down',
+        walkPhase = 0,
+        bobOffset = 0,
+        isSitting = false,
+        isWorking = false
+      } = opts;
+
+      g.save();
+      // Uniform scale: all characters share exact 1.0x proportions
+      const bounceY = isSitting ? 2 : Math.sin(walkPhase) * 2.5 + bobOffset;
+      g.translate(Math.round(cx), Math.round(cy + bounceY));
+
+      const skin = '#fde0c8';
+      const skinShadow = '#eab996';
+      const outline = '#0f172a';
+
+      // 1. Ground Shadow (only when standing/walking)
+      if (!isSitting) {
+        g.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        g.beginPath();
+        g.ellipse(0, 26 - bounceY, 15, 5, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // 2. Back Hair (Long hair for Female Agents ART & ADM)
+      if (gender === 'female') {
+        if (roleType === 'art') {
+          // ART_AGENT: Warm reddish-brown wavy bob back volume
+          g.fillStyle = '#8c3b2b';
+          g.strokeStyle = outline;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.roundRect(-19, -24, 38, 30, 12);
+          g.fill();
+          g.stroke();
+        } else {
+          // ADM_AGENT: Sleek black ponytail flowing behind
+          const tailSway = Math.sin(globalClock * 3 + bobOffset) * 2.5;
+          g.fillStyle = '#18181b';
+          g.strokeStyle = outline;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.ellipse(14 + tailSway * 0.5, -14, 7, 13, 0.35, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          // Cyan hair ribbon
+          g.fillStyle = '#22d3ee';
+          g.fillRect(10, -23, 6, 4);
+        }
+      }
+
+      // 3. Legs & Shoes (Hidden when seated behind desk or tucked on sofa)
+      if (!isSitting) {
+        const leftStep = Math.sin(walkPhase) * 3.5;
+        const rightStep = -Math.sin(walkPhase) * 3.5;
+        g.fillStyle = '#1e293b';
+        g.strokeStyle = outline;
+        g.lineWidth = 2;
+        // Left leg
+        g.fillRect(-9, 13 + leftStep * 0.4, 7, 10);
+        g.strokeRect(-9, 13 + leftStep * 0.4, 7, 10);
+        // Right leg
+        g.fillRect(2, 13 + rightStep * 0.4, 7, 10);
+        g.strokeRect(2, 13 + rightStep * 0.4, 7, 10);
+        // Shoes
+        g.fillStyle = '#334155';
+        g.fillRect(-10, 21 + leftStep * 0.4, 8, 4);
+        g.fillRect(2, 21 + rightStep * 0.4, 8, 4);
+      } else if (roleType === 'owner') {
+        // Relaxed seated knees/shoes on lounge sofa
+        g.fillStyle = '#1e293b';
+        g.strokeStyle = outline;
+        g.lineWidth = 2;
+        g.fillRect(-10, 13, 8, 8);
+        g.strokeRect(-10, 13, 8, 8);
+        g.fillRect(2, 13, 8, 8);
+        g.strokeRect(2, 13, 8, 8);
+        g.fillStyle = '#64748b';
+        g.fillRect(-10, 19, 8, 4);
+        g.fillRect(2, 19, 8, 4);
+      }
+
+      // 4. Torso / Outfit (Identical 26x18 chibi torso dimensions)
+      let coatColor = '#64748b'; // Owner: Modern Grey Jacket
+      let innerColor = '#1e293b';
+      if (roleType === 'cs')  { coatColor = '#0f766e'; innerColor = '#ccfbf1'; }
+      if (roleType === 'dev') { coatColor = '#1d4ed8'; innerColor = '#10b981'; }
+      if (roleType === 'art') { coatColor = '#db2777'; innerColor = '#fce7f3'; }
+      if (roleType === 'adm') { coatColor = '#312e81'; innerColor = '#f8fafc'; }
+
+      g.fillStyle = coatColor;
+      g.strokeStyle = outline;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.roundRect(-13, -3, 26, 17, 6);
+      g.fill();
+      g.stroke();
+
+      // Inner Shirt / Collar Detail
+      g.fillStyle = innerColor;
+      g.beginPath();
+      g.moveTo(-4, -3);
+      g.lineTo(4, -3);
+      g.lineTo(0, 8);
+      g.closePath();
+      g.fill();
+
+      // ADM ID Badge
+      if (roleType === 'adm') {
+        g.fillStyle = '#38bdf8';
+        g.fillRect(4, 3, 5, 6);
+      }
+
+      // 5. Arms (Typing animation when working, swinging when walking)
+      const armSwing = isWorking ? Math.sin(globalClock * 18 + bobOffset) * 2.5 : Math.sin(walkPhase) * 2.5;
+      g.fillStyle = coatColor;
+      g.strokeStyle = outline;
+      g.lineWidth = 2;
+      // Left arm
+      g.beginPath();
+      g.roundRect(-17, -1 + armSwing * 0.5, 5, 11, 2.5);
+      g.fill();
+      g.stroke();
+      // Right arm
+      g.beginPath();
+      g.roundRect(12, -1 - armSwing * 0.5, 5, 11, 2.5);
+      g.fill();
+      g.stroke();
+
+      // 6. Chibi Head (Standardized 32x28 rounded chibi head)
+      g.fillStyle = skin;
+      g.strokeStyle = outline;
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.roundRect(-16, -30, 32, 28, 12);
+      g.fill();
+      g.stroke();
+
+      // Chin subtle shading
+      g.fillStyle = skinShadow;
+      g.fillRect(-11, -5, 22, 2);
+
+      // 7. Facial Features (unless facing straight up)
+      if (facing !== 'up') {
+        const lookX = facing === 'left' ? -3 : (facing === 'right' ? 3 : 0);
+        const blink = Math.sin(globalClock * 1.7 + bobOffset * 2) > 0.985;
+
+        // Rosy cheeks
+        g.fillStyle = gender === 'female' ? 'rgba(244, 114, 182, 0.45)' : 'rgba(251, 146, 60, 0.32)';
+        g.fillRect(-12 + lookX, -13, 5, 3);
+        g.fillRect(7 + lookX, -13, 5, 3);
+
+        // Expressive Eyes
+        g.fillStyle = '#0f172a';
+        if (blink) {
+          g.fillRect(-9 + lookX, -16, 5, 2);
+          g.fillRect(4 + lookX, -16, 5, 2);
+        } else {
+          g.fillRect(-9 + lookX, -19, 4.5, 5.5);
+          g.fillRect(4.5 + lookX, -19, 4.5, 5.5);
+          // Eye specular catchlights
+          g.fillStyle = '#ffffff';
+          g.fillRect(-8.5 + lookX, -18.5, 2, 2);
+          g.fillRect(5 + lookX, -18.5, 2, 2);
+          // Female eyelashes
+          if (gender === 'female') {
+            g.fillStyle = '#0f172a';
+            g.fillRect(-10.5 + lookX, -19, 2, 2);
+            g.fillRect(8.5 + lookX, -19, 2, 2);
+          }
+        }
+
+        // Cute Mouth
+        g.fillStyle = '#be123c';
+        g.fillRect(-2 + lookX, -10, 4, 2);
+      }
+
+      // 8. Front Hairstyles (Distinct & Stylish per Character)
+      g.strokeStyle = outline;
+      g.lineWidth = 2;
+
+      if (roleType === 'owner') {
+        // OWNER ("YOU"): Cool Layered Comma Hair + Side-Swept Fringe + Highlight
+        g.fillStyle = '#18181b';
+        g.beginPath();
+        g.moveTo(-17, -18);
+        g.quadraticCurveTo(-18, -35, 0, -35);
+        g.quadraticCurveTo(18, -35, 17, -18);
+        // Comma hair curved bang on left-center + textured spikes on right
+        g.lineTo(13, -23);
+        g.lineTo(9, -19);
+        g.lineTo(5, -24);
+        g.quadraticCurveTo(-1, -15, -7, -18); // Signature comma curve!
+        g.quadraticCurveTo(-3, -23, -11, -22);
+        g.lineTo(-14, -18);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        // Stylish hair shine highlight
+        g.fillStyle = '#3f3f46';
+        g.fillRect(-8, -31, 6, 2.5);
+        g.fillRect(2, -31, 5, 2.5);
+
+      } else if (roleType === 'cs') {
+        // CS_AGENT: Neat dark parted hair + Headset + Mic
+        g.fillStyle = '#1e293b';
+        g.beginPath();
+        g.roundRect(-17, -33, 34, 13, [12, 12, 4, 4]);
+        g.fill();
+        g.stroke();
+        // Headset band & mic
+        g.strokeStyle = '#38bdf8';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.arc(0, -18, 17.5, Math.PI, 0);
+        g.stroke();
+        g.fillStyle = '#0284c7';
+        g.fillRect(15, -20, 4, 8);
+        g.strokeStyle = '#334155';
+        g.lineWidth = 1.8;
+        g.beginPath();
+        g.moveTo(16, -13);
+        g.lineTo(7, -10);
+        g.stroke();
+
+      } else if (roleType === 'dev') {
+        // DEV_AGENT: Messy dark hair + Headphones + Square Glasses
+        g.fillStyle = '#27272a';
+        g.beginPath();
+        g.moveTo(-17, -19);
+        g.lineTo(-15, -34);
+        g.lineTo(-7, -31);
+        g.lineTo(0, -36);
+        g.lineTo(7, -31);
+        g.lineTo(15, -34);
+        g.lineTo(17, -19);
+        g.lineTo(11, -24);
+        g.lineTo(3, -21);
+        g.lineTo(-4, -24);
+        g.lineTo(-12, -21);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        // Headphones
+        g.fillStyle = '#3b82f6';
+        g.fillRect(-19, -22, 4, 9);
+        g.fillRect(15, -22, 4, 9);
+
+        // Square Glasses
+        if (facing !== 'up') {
+          g.strokeStyle = '#0f172a';
+          g.lineWidth = 1.8;
+          g.strokeRect(-11, -20, 8.5, 7);
+          g.strokeRect(2.5, -20, 8.5, 7);
+          g.beginPath();
+          g.moveTo(-2.5, -17);
+          g.lineTo(2.5, -17);
+          g.stroke();
+        }
+
+      } else if (roleType === 'art') {
+        // ART_AGENT (Female): Auburn wavy bangs + Round Glasses + Gold Hair Clip
+        g.fillStyle = '#8c3b2b';
+        g.beginPath();
+        g.roundRect(-17, -33, 34, 14, [12, 12, 3, 3]);
+        g.fill();
+        g.stroke();
+        // Gold hair clip
+        g.fillStyle = '#fbbf24';
+        g.fillRect(8, -26, 5, 2.5);
+
+        // Round Glasses
+        if (facing !== 'up') {
+          g.strokeStyle = '#451a03';
+          g.lineWidth = 1.7;
+          g.beginPath();
+          g.arc(-6.8, -16.5, 4.2, 0, Math.PI * 2);
+          g.stroke();
+          g.beginPath();
+          g.arc(6.8, -16.5, 4.2, 0, Math.PI * 2);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(-2.6, -16.5);
+          g.lineTo(2.6, -16.5);
+          g.stroke();
+        }
+
+      } else if (roleType === 'adm') {
+        // ADM_AGENT (Female): Sleek Black Side-Swept Bangs
+        g.fillStyle = '#18181b';
+        g.beginPath();
+        g.moveTo(-17, -18);
+        g.quadraticCurveTo(-17, -34, 0, -34);
+        g.quadraticCurveTo(17, -34, 17, -18);
+        g.lineTo(11, -24);
+        g.lineTo(2, -21);
+        g.lineTo(-8, -24);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+
+      g.restore();
+    }
+
+    // Draw Custom Uploaded/Assets Portrait with Smooth Idle/Working Bob
+    function drawCustomSprite(g, spriteCanvas, cx, cy, bobOffset, isWorking) {
+      g.save();
+      const bounce = isWorking ? Math.sin(globalClock * 14) * 2.5 : bobOffset;
+      const w = 54;
+      const h = 54;
+      g.translate(Math.round(cx), Math.round(cy - 8 + bounce));
+      g.imageSmoothingEnabled = false;
+      g.drawImage(spriteCanvas, -w / 2, -h / 2, w, h);
+      g.restore();
+    }
+
+    // Render Complete Office Scene
+    function renderOfficeScene() {
+      const dpr = canvas.width / LOGICAL_W;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // 1. Floor Tiles (Warm Pixel Slate-Wood Grid)
+      ctx.fillStyle = '#182032';
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      const tile = 40;
+      for (let y = 90; y < LOGICAL_H; y += tile) {
+        for (let x = 0; x < LOGICAL_W; x += tile) {
+          const isEven = ((x / tile) + (y / tile)) % 2 === 0;
+          ctx.fillStyle = isEven ? '#1b2438' : '#172031';
+          ctx.fillRect(x, y, tile, tile);
+        }
+      }
+
+      // 2. Back Office Wall & Trim
+      ctx.fillStyle = '#0f1624';
+      ctx.fillRect(0, 0, LOGICAL_W, 92);
+      ctx.fillStyle = '#273449';
+      ctx.fillRect(0, 88, LOGICAL_W, 6);
+
+      // Wall Window (City Night Sky Glow)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(55, 16, 150, 56);
+      ctx.fillStyle = '#0c192c';
+      ctx.fillRect(61, 22, 138, 44);
+      // City skyline silhouette & stars
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(75, 29, 2, 2);
+      ctx.fillRect(145, 26, 2, 2);
+      ctx.fillRect(178, 33, 2, 2);
+      ctx.fillStyle = '#1e3a5f';
+      ctx.fillRect(66, 44, 22, 22);
+      ctx.fillRect(94, 36, 28, 30);
+      ctx.fillRect(128, 42, 24, 24);
+      ctx.fillRect(158, 38, 32, 28);
+      // Window mullions
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(128, 22, 4, 44);
+
+      // Wall Kanban / Architecture Board
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(265, 16, 220, 58);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(271, 22, 208, 46);
+      // Sticky notes on board
+      ctx.fillStyle = '#14b8a6'; ctx.fillRect(282, 28, 26, 16);
+      ctx.fillStyle = '#3b82f6'; ctx.fillRect(316, 28, 26, 16);
+      ctx.fillStyle = '#ec4899'; ctx.fillRect(350, 28, 26, 16);
+      ctx.fillStyle = '#a855f7'; ctx.fillRect(384, 28, 26, 16);
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(418, 28, 46, 16);
+      ctx.fillStyle = '#475569'; ctx.fillRect(282, 50, 182, 4);
+
+      // Wall Clock
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.arc(540, 44, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(540, 44, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(540, 44);
+      ctx.lineTo(540, 34);
+      ctx.moveTo(540, 44);
+      ctx.lineTo(548, 44);
+      ctx.stroke();
+
+      // 3. Center Rug (Workspace Zone)
+      ctx.fillStyle = 'rgba(99, 102, 241, 0.08)';
+      ctx.beginPath();
+      ctx.roundRect(70, 130, 520, 385, 22);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 4. Lounge Area Rug & Pixel Sofa (Bottom-Right)
+      ctx.fillStyle = 'rgba(20, 184, 166, 0.09)';
+      ctx.beginPath();
+      ctx.roundRect(685, 375, 240, 185, 20);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Potted Plant beside Sofa
+      drawPixelPlant(ctx, 905, 412);
+      drawPixelPlant(ctx, 645, 118);
+
+      // Lounge Sofa Backrest & Armrests (Drawn behind Owner when sitting)
+      ctx.fillStyle = '#312e81';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      // Sofa Backrest
+      ctx.beginPath();
+      ctx.roundRect(SOFA.x, SOFA.y - 16, SOFA.w, 34, 10);
+      ctx.fill();
+      ctx.stroke();
+      // Sofa Seat Cushion Base
+      ctx.fillStyle = '#4338ca';
+      ctx.beginPath();
+      ctx.roundRect(SOFA.x + 8, SOFA.y + 12, SOFA.w - 16, 36, 8);
+      ctx.fill();
+      ctx.stroke();
+      // Cushion Divider
+      ctx.strokeStyle = '#312e81';
+      ctx.beginPath();
+      ctx.moveTo(SOFA.x + SOFA.w / 2, SOFA.y + 13);
+      ctx.lineTo(SOFA.x + SOFA.w / 2, SOFA.y + 47);
+      ctx.stroke();
+
+      // Coffee Table in front of Sofa
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(SOFA.x + 28, SOFA.y + 66, 98, 32, 7);
+      ctx.fill();
+      ctx.stroke();
+      // Coffee mug on table
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(SOFA.x + 68, SOFA.y + 73, 10, 10);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(SOFA.x + 70, SOFA.y + 75, 6, 4);
+
+      // 5. MEMORY Robot Station (Top-Right)
+      drawMemoryRobot(ctx, MEMORY_BOT.x, MEMORY_BOT.y);
+
+      // 6. Render 4 Agent Desks + Seated Agents
+      Object.entries(DESKS).forEach(([id, desk]) => {
+        const agent = state.agents[id];
+        const aState = agentStates[id];
+        const isSelected = state.activeAgentId === id;
+        const isWorking = aState.status === 'WORKING';
+        const bob = Math.sin(globalClock * 2.5 + aState.bobPhase) * 1.4;
+
+        // Selection Ring Highlight
+        if (isSelected) {
+          ctx.strokeStyle = agent.accent;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.roundRect(desk.x - 68, desk.y - 52, 136, 114, 16);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Office Chair Back
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(desk.x - 18, desk.y - 34, 36, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Draw Agent Character (Seated behind desk)
+        if (state.spriteMode === 'custom' && processedSprites[id]) {
+          drawCustomSprite(ctx, processedSprites[id], desk.x, desk.y - 12, bob, isWorking);
+        } else {
+          drawStandardChibi(ctx, {
+            cx: desk.x,
+            cy: desk.y - 14,
+            roleType: id,
+            gender: agent.gender,
+            facing: 'down',
+            bobOffset: bob,
+            isSitting: true,
+            isWorking
+          });
+        }
+
+        // Wooden Desk Surface (Covers lower body naturally)
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(desk.x - 56, desk.y + 4, 112, 42, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Desk Front Bevel
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(desk.x - 53, desk.y + 36, 106, 8);
+
+        // Dual/Wide Monitor on Desk
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(desk.x - 24, desk.y - 14, 48, 26);
+        // Monitor Glow Screen
+        const pulse = isWorking ? (0.75 + Math.sin(globalClock * 10) * 0.25) : 0.45;
+        ctx.fillStyle = desk.monitorColor;
+        ctx.globalAlpha = pulse;
+        ctx.fillRect(desk.x - 21, desk.y - 11, 42, 20);
+        ctx.globalAlpha = 1;
+        // Monitor Stand
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(desk.x - 5, desk.y + 12, 10, 5);
+      });
+
+      // 7. Footstep Dust Particles
+      for (let i = dustParticles.length - 1; i >= 0; i--) {
+        const p = dustParticles[i];
+        ctx.fillStyle = `rgba(148, 163, 184, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 8. Owner ("YOU") Standardized Chibi Character
+      const ownerBob = owner.moving ? 0 : Math.sin(globalClock * 2.6) * 1.2;
+      drawStandardChibi(ctx, {
+        cx: owner.x,
+        cy: owner.y,
+        roleType: 'owner',
+        gender: 'male',
+        facing: owner.facing,
+        walkPhase: owner.walkPhase,
+        bobOffset: ownerBob,
+        isSitting: owner.sitting,
+        isWorking: false
+      });
+
+      // Sofa Armrests foreground overlap when Owner is sitting on sofa
+      if (owner.sitting) {
+        ctx.fillStyle = '#3730a3';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(SOFA.x - 4, SOFA.y + 4, 16, 42, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(SOFA.x + SOFA.w - 12, SOFA.y + 4, 16, 42, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawPixelPlant(g, x, y) {
+      g.fillStyle = '#9a3412';
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.roundRect(x - 11, y + 6, 22, 18, 4);
+      g.fill();
+      g.stroke();
+
+      const sway = Math.sin(globalClock * 2 + x) * 1.5;
+      g.fillStyle = '#15803d';
+      g.beginPath();
+      g.arc(x - 7 + sway, y, 10, 0, Math.PI * 2);
+      g.arc(x + 7 + sway, y, 10, 0, Math.PI * 2);
+      g.arc(x + sway, y - 8, 11, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    function drawMemoryRobot(g, x, y) {
+      const floatY = Math.sin(globalClock * 3) * 3;
+      g.save();
+      g.translate(x, y + floatY);
+
+      // Pedestal shadow
+      g.fillStyle = 'rgba(34, 211, 238, 0.15)';
+      g.beginPath();
+      g.ellipse(0, 36 - floatY, 24, 7, 0, 0, Math.PI * 2);
+      g.fill();
+
+      // Antenna
+      g.strokeStyle = '#22d3ee';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(0, -24);
+      g.lineTo(0, -34);
+      g.stroke();
+      g.fillStyle = state.sharedMemory.enabled ? '#4ade80' : '#64748b';
+      g.beginPath();
+      g.arc(0, -36, 4, 0, Math.PI * 2);
+      g.fill();
+
+      // Robot Head/Body
+      g.fillStyle = '#1e293b';
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.roundRect(-22, -24, 44, 42, 12);
+      g.fill();
+      g.stroke();
+
+      // Visor Screen
+      g.fillStyle = '#082f49';
+      g.beginPath();
+      g.roundRect(-16, -16, 32, 18, 6);
+      g.fill();
+
+      // Glowing Cyan Eyes
+      g.fillStyle = '#22d3ee';
+      g.fillRect(-10, -10, 6, 6);
+      g.fillRect(4, -10, 6, 6);
+
+      g.restore();
+    }
+
+    // Update HTML Crisp Overlay Positions (Anti-Blur Nameplates & Bubbles)
+    function syncHtmlOverlay() {
+      let html = '';
+
+      // 1. Agent Tags & Thought Bubbles
+      Object.entries(DESKS).forEach(([id, desk]) => {
+        const agent = state.agents[id];
+        const aState = agentStates[id];
+        const leftPct = (desk.x / LOGICAL_W) * 100;
+        const topPct = ((desk.y - 50) / LOGICAL_H) * 100;
+        const isSelected = state.activeAgentId === id;
+
+        if (aState.bubble) {
+          html += `
+            <div class="entity-overlay bubble-float" style="left:${leftPct}%; top:${topPct - 5.5}%;">
+              <div class="px-2 py-0.5 rounded-lg bg-white text-slate-900 text-[10px] font-semibold shadow-lg whitespace-nowrap border border-slate-300">
+                ${escapeHtml(aState.bubble)}
+              </div>
+            </div>
+          `;
+        }
+
+        html += `
+          <div class="entity-overlay" style="left:${leftPct}%; top:${topPct}%;">
+            <div class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-tight whitespace-nowrap shadow-md border ${
+              isSelected
+                ? 'bg-indigo-600 text-white border-indigo-300'
+                : 'bg-slate-900/90 text-slate-200 border-slate-700'
+            }">
+              ${agent.name}
+              ${aState.status === 'WORKING' ? '<span class="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping"></span>' : ''}
+            </div>
+          </div>
+        `;
+      });
+
+      // 2. MEMORY Robot Tag
+      html += `
+        <div class="entity-overlay" style="left:${(MEMORY_BOT.x / LOGICAL_W) * 100}%; top:${((MEMORY_BOT.y - 42) / LOGICAL_H) * 100}%;">
+          <div class="px-2 py-0.5 rounded-md bg-cyan-950/95 text-cyan-300 border border-cyan-500/40 text-[10px] font-mono font-bold whitespace-nowrap shadow">
+            MEMORY
+          </div>
+        </div>
+      `;
+
+      // 3. Lounge Sofa Label
+      html += `
+        <div class="entity-overlay" style="left:${(SOFA.seatX / LOGICAL_W) * 100}%; top:${((SOFA.y + 62) / LOGICAL_H) * 100}%;">
+          <div class="px-1.5 py-0.2 rounded bg-slate-900/75 text-slate-400 text-[9px] font-mono whitespace-nowrap">
+            LOUNGE SOFA
+          </div>
+        </div>
+      `;
+
+      // 4. Owner ("YOU") Tag
+      const ownerLeft = (owner.x / LOGICAL_W) * 100;
+      const ownerTop = ((owner.y - 36) / LOGICAL_H) * 100;
+      html += `
+        <div class="entity-overlay" style="left:${ownerLeft}%; top:${ownerTop}%;">
+          <div class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-mono font-extrabold whitespace-nowrap shadow-md border border-amber-200">
+            YOU ${owner.sitting ? '🛋️' : ''}
+          </div>
+        </div>
+      `;
+
+      htmlOverlay.innerHTML = html;
+    }
+
+    // 60 FPS Physics & Animation Loop
+    let lastFrameTime = performance.now();
+    function officeLoop(now) {
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+      globalClock += dt;
+
+      // Keyboard movement vector
+      let vx = 0, vy = 0;
+      if (keysDown['w'] || keysDown['arrowup']) vy -= 1;
+      if (keysDown['s'] || keysDown['arrowdown']) vy += 1;
+      if (keysDown['a'] || keysDown['arrowleft']) vx -= 1;
+      if (keysDown['d'] || keysDown['arrowright']) vx += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy);
+        vx /= len;
+        vy /= len;
+        owner.x = Math.max(45, Math.min(LOGICAL_W - 45, owner.x + vx * owner.speed * dt));
+        owner.y = Math.max(110, Math.min(LOGICAL_H - 38, owner.y + vy * owner.speed * dt));
+        owner.targetX = owner.x;
+        owner.targetY = owner.y;
+        owner.moving = true;
+        owner.sitting = false;
+        owner.idleTimer = 0;
+        owner.walkPhase += dt * 14;
+        owner.facing = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up');
+      } else {
+        // Point-to-click / Auto-sofa smooth movement
+        const dx = owner.targetX - owner.x;
+        const dy = owner.targetY - owner.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 3) {
+          const step = Math.min(dist, owner.speed * dt);
+          owner.x += (dx / dist) * step;
+          owner.y += (dy / dist) * step;
+          owner.moving = true;
+          owner.walkPhase += dt * 14;
+          owner.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        } else {
+          owner.x = owner.targetX;
+          owner.y = owner.targetY;
+          owner.moving = false;
+          owner.walkPhase = 0;
+
+          // Check if arrived at Lounge Sofa
+          if (owner.autoSofaPending || Math.hypot(owner.x - SOFA.seatX, owner.y - SOFA.seatY) < 8) {
+            owner.sitting = true;
+            owner.facing = 'down';
+            owner.autoSofaPending = false;
+          } else if (!owner.sitting) {
+            owner.idleTimer += dt;
+            // After 6 seconds idle, automatically walk to Lounge Sofa & sit!
+            if (owner.idleTimer >= 6.0) {
+              sendOwnerToSofa();
+            }
+          }
+        }
+      }
+
+      // Spawn subtle dust puffs while walking
+      if (owner.moving && Math.random() < 0.28) {
+        dustParticles.push({ x: owner.x, y: owner.y + 24, r: 2.5, alpha: 0.45 });
+      }
+      for (let i = dustParticles.length - 1; i >= 0; i--) {
+        dustParticles[i].alpha -= dt * 1.1;
+        dustParticles[i].r += dt * 3;
+        if (dustParticles[i].alpha <= 0) dustParticles.splice(i, 1);
+      }
+
+      // Update Agent Thought Bubbles
+      Object.values(agentStates).forEach(st => {
+        if (st.bubbleTimer > 0) {
+          st.bubbleTimer -= dt;
+          if (st.bubbleTimer <= 0) st.bubble = '';
+        }
+      });
+
+      // Update Owner status badge
+      const statusEl = document.getElementById('ownerStateText');
+      if (statusEl) {
+        statusEl.textContent = owner.sitting ? 'YOU: SANTAI DI SOFA' : (owner.moving ? 'YOU: BERJALAN' : 'YOU: STANDBY');
+      }
+
+      renderOfficeScene();
+      syncHtmlOverlay();
+      requestAnimationFrame(officeLoop);
+    }
+
+    // =========================================================================
+    // 5. AGENT SELECTION, MODULAR SKILLS & WORKSPACE UI
+    // =========================================================================
+    function selectAgent(agentId) {
+      if (!state.agents[agentId]) return;
+      state.activeAgentId = agentId;
+      saveState();
+
+      // Update top pills
+      document.querySelectorAll('.agent-pill').forEach(btn => {
+        const id = btn.dataset.agentPill;
+        const ag = state.agents[id];
+        if (id === agentId) {
+          btn.style.backgroundColor = `${ag.accent}33`;
+          btn.style.borderColor = ag.accent;
+          btn.style.color = '#ffffff';
+        } else {
+          btn.style.backgroundColor = '#1e293b';
+          btn.style.borderColor = '#283548';
+          btn.style.color = '#cbd5e1';
+        }
+      });
+
+      renderActiveAgentHeader();
+      renderSkillsUI();
+      renderChatMessages();
+    }
+
+    function renderActiveAgentHeader() {
+      const agent = state.agents[state.activeAgentId];
+      document.getElementById('activeAgentName').textContent = agent.name;
+      document.getElementById('activeAgentRole').textContent = agent.role;
+      const gBadge = document.getElementById('activeAgentGenderBadge');
+      gBadge.textContent = agent.gender === 'female' ? '♀ Perempuan' : '♂ Laki-laki';
+
+      // Render mini avatar preview
+      const box = document.getElementById('activeAgentAvatarBox');
+      if (state.spriteMode === 'custom' && processedSprites[agent.id]) {
+        box.innerHTML = `<img src="${processedSprites[agent.id].toDataURL()}" class="w-9 h-9 object-contain" />`;
+      } else {
+        const mini = document.createElement('canvas');
+        mini.width = 48;
+        mini.height = 48;
+        drawStandardChibi(mini.getContext('2d'), {
+          cx: 24, cy: 36, roleType: agent.id, gender: agent.gender, isSitting: true
+        });
+        box.innerHTML = `<img src="${mini.toDataURL()}" class="w-10 h-10 object-contain" />`;
+      }
+
+      // Populate Quick Model Dropdown
+      const sel = document.getElementById('quickModelSelect');
+      sel.innerHTML = MODEL_CATALOG.map(m =>
+        `<option value="${m.id}" ${agent.modelChoice === m.id ? 'selected' : ''}>${m.label}</option>`
+      ).join('');
+
+      document.getElementById('contextWindowBadge').textContent = `Ctx: ${state.settings.contextWindow} msg`;
+    }
+
+    function handleQuickModelChange(val) {
+      const agent = state.agents[state.activeAgentId];
+      agent.modelChoice = val;
+      saveState();
+      showToast(`Model ${agent.name} diubah ke ${val.split(':')[1]}`, 'info');
+    }
+
+    function toggleSkillsDrawer() {
+      skillsExpanded = !skillsExpanded;
+      document.getElementById('skillsDrawer').classList.toggle('hidden', !skillsExpanded);
+      document.getElementById('skillsChevron').textContent = skillsExpanded ? '▲' : '▼';
+    }
+
+    function renderSkillsUI() {
+      const agent = state.agents[state.activeAgentId];
+      const activeCount = agent.skills.filter(s => s.enabled).length;
+      document.getElementById('activeSkillsCount').textContent = `${activeCount} aktif`;
+
+      const strip = document.getElementById('skillsStrip');
+      strip.innerHTML = agent.skills.map(sk => `
+        <button onclick="toggleAgentSkill('${sk.id}')" class="px-2 py-1 rounded-md text-[11px] font-medium border transition flex items-center gap-1 ${
+          sk.enabled
+            ? 'bg-indigo-600/25 border-indigo-500/50 text-indigo-200'
+            : 'bg-slate-800/70 border-slate-700 text-slate-400 hover:text-slate-200'
+        }">
+          <span>${sk.enabled ? '✓' : '+'}</span>
+          <span>${escapeHtml(sk.name)}</span>
+        </button>
+      `).join('');
+
+      const drawer = document.getElementById('skillsDrawer');
+      drawer.innerHTML = agent.skills.map(sk => `
+        <div class="p-2.5 rounded-lg bg-office-card border border-slate-700/80 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <input type="checkbox" ${sk.enabled ? 'checked' : ''} onchange="toggleAgentSkill('${sk.id}')" class="accent-indigo-500 rounded" />
+              <span class="font-semibold text-xs text-white truncate">${escapeHtml(sk.name)}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-snug">${escapeHtml(sk.prompt)}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openEditSkillModal('${sk.id}')" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] text-slate-200">Edit</button>
+            <button onclick="deleteAgentSkill('${sk.id}')" class="px-1.5 py-0.5 rounded bg-rose-950 hover:bg-rose-900 text-[10px] text-rose-300">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleAgentSkill(skillId) {
+      const agent = state.agents[state.activeAgentId];
+      const sk = agent.skills.find(s => s.id === skillId);
+      if (!sk) return;
+      sk.enabled = !sk.enabled;
+      saveState();
+      renderSkillsUI();
+      playTone(sk.enabled ? 620 : 420, 0.05, 'sine');
+    }
+
+    function openAddSkillModal() {
+      document.getElementById('skillModalTitle').textContent = `⚡ Tambah Skill ke ${state.agents[state.activeAgentId].name}`;
+      document.getElementById('editSkillId').value = '';
+      document.getElementById('skillNameInput').value = '';
+      document.getElementById('skillPromptInput').value = '';
+      openModal('skillModal');
+    }
+
+    function openEditSkillModal(skillId) {
+      const agent = state.agents[state.activeAgentId];
+      const sk = agent.skills.find(s => s.id === skillId);
+      if (!sk) return;
+      document.getElementById('skillModalTitle').textContent = `✏️ Edit Skill (${agent.name})`;
+      document.getElementById('editSkillId').value = sk.id;
+      document.getElementById('skillNameInput').value = sk.name;
+      document.getElementById('skillPromptInput').value = sk.prompt;
+      openModal('skillModal');
+    }
+
+    function saveSkillForm() {
+      const name = document.getElementById('skillNameInput').value.trim();
+      const prompt = document.getElementById('skillPromptInput').value.trim();
+      if (!name || !prompt) {
+        showToast('Nama dan instruksi skill wajib diisi.', 'error');
+        return;
+      }
+      const agent = state.agents[state.activeAgentId];
+      const editId = document.getElementById('editSkillId').value;
+      if (editId) {
+        const sk = agent.skills.find(s => s.id === editId);
+        if (sk) { sk.name = name; sk.prompt = prompt; }
+      } else {
+        agent.skills.push({ id: 'sk-' + Date.now(), name, prompt, enabled: true });
+      }
+      saveState();
+      renderSkillsUI();
+      closeModal('skillModal');
+      showToast('Skill berhasil disimpan!', 'success');
+    }
+
+    function deleteAgentSkill(skillId) {
+      const agent = state.agents[state.activeAgentId];
+      agent.skills = agent.skills.filter(s => s.id !== skillId);
+      saveState();
+      renderSkillsUI();
+    }
+
+    // =========================================================================
+    // 6. MULTIMODAL IMAGE UPLOAD & CLIPBOARD PASTE (Ctrl+V)
+    // =========================================================================
+    const chatInput = document.getElementById('chatInput');
+
+    chatInput.addEventListener('input', () => {
+      chatInput.style.height = 'auto';
+      chatInput.style.height = Math.min(chatInput.scrollHeight, 112) + 'px';
+    });
+
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage();
+      }
+    });
+
+    chatInput.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) attachImageFile(file, 'pasted-screenshot.png');
+          break;
+        }
+      }
+    });
+
+    function handleImageFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (file) attachImageFile(file, file.name);
+      e.target.value = '';
+    }
+
+    function attachImageFile(file, labelName) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        const commaIdx = dataUrl.indexOf(',');
+        const base64 = dataUrl.slice(commaIdx + 1);
+        pendingImage = {
+          dataUrl,
+          base64,
+          mimeType: file.type || 'image/png',
+          name: labelName
+        };
+        document.getElementById('imagePreviewThumb').src = dataUrl;
+        document.getElementById('imagePreviewName').textContent = labelName;
+        document.getElementById('imagePreviewBar').classList.remove('hidden');
+        playTone(600, 0.06, 'sine');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPendingImage() {
+      pendingImage = null;
+      document.getElementById('imagePreviewBar').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 7. MULTI-API ENGINE (GEMINI, GROQ, OPENROUTER) + AUTO-FALLBACK + DEMO
+    // =========================================================================
+    function buildFullSystemPrompt(agent) {
+      let prompt = agent.basePrompt;
+      const activeSkills = agent.skills.filter(s => s.enabled);
+      if (activeSkills.length > 0) {
+        prompt += '\n\n=== ACTIVE AGENT SKILLS ===\n' +
+          activeSkills.map((s, i) => `${i + 1}. [${s.name}]: ${s.prompt}`).join('\n');
+      }
+      if (state.sharedMemory.enabled && state.sharedMemory.content.trim()) {
+        prompt += '\n\n=== GLOBAL OFFICE SHARED MEMORY ===\n' + state.sharedMemory.content.trim();
+      }
+      return prompt;
+    }
+
+    function hasAnyApiKey() {
+      const s = state.settings;
+      return Boolean(s.geminiKey.trim() || s.groqKey.trim() || s.openRouterKey.trim());
+    }
+
+    function updateModeBadge() {
+      const badge = document.getElementById('modeBadge');
+      if (hasAnyApiKey()) {
+        badge.textContent = 'LIVE API';
+        badge.className = 'px-2 py-0.5 text-[10px] font-mono rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      } else {
+        badge.textContent = 'DEMO MODE';
+        badge.className = 'px-2 py-0.5 text-[10px] font-mono rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      }
+    }
+
+    async function callGeminiAPI(apiKey, model, systemPrompt, historyMsgs, imageObj) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const contents = historyMsgs.map((m, idx) => {
+        const parts = [{ text: m.text || 'Analisis gambar ini.' }];
+        const isLast = idx === historyMsgs.length - 1;
+        if (isLast && imageObj) {
+          parts.push({ inlineData: { mimeType: imageObj.mimeType, data: imageObj.base64 } });
+        }
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+      });
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+      const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+      if (!reply) throw new Error('Gemini mengembalikan respons kosong.');
+      return reply;
+    }
+
+    async function callOpenAICompatibleAPI(endpoint, apiKey, model, systemPrompt, historyMsgs, imageObj, extraHeaders = {}) {
+      const messages = [{ role: 'system', content: systemPrompt }];
+      historyMsgs.forEach((m, idx) => {
+        const isLast = idx === historyMsgs.length - 1;
+        if (isLast && imageObj) {
+          messages.push({
+            role: 'user',
+            content: [
+              { type: 'text', text: m.text || 'Analisis gambar ini.' },
+              { type: 'image_url', image_url: { url: imageObj.dataUrl } }
+            ]
+          });
+        } else {
+          messages.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text });
+        }
+      });
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+          ...extraHeaders
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 2048 })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+      const reply = data.choices?.[0]?.message?.content || '';
+      if (!reply) throw new Error('Respons model kosong.');
+      return reply;
+    }
+
+    function generateDemoReply(agent, userText, imageObj) {
+      const activeSkills = agent.skills.filter(s => s.enabled).map(s => s.name);
+      const skillNote = activeSkills.length ? `\n- **Skill Aktif:** \`${activeSkills.join('`, `')}\`` : '';
+      const imgNote = imageObj ? `\n- **Lampiran Gambar:** \`${imageObj.name}\` berhasil diterima.` : '';
+      return `**[DEMO MODE — ${agent.name}]**\n\nPermintaan Anda: *"${userText || 'Analisis Gambar'}"* telah diproses.${skillNote}${imgNote}\n\nUntuk menghubungkan ke AI sungguhan, klik **⚙️ Settings** di pojok kanan atas dan tempel **Gemini**, **Groq**, atau **OpenRouter API Key** Anda.`;
+    }
+
+    async function executeMultiProviderCall(agent, windowedHistory, imageObj) {
+      if (!hasAnyApiKey()) {
+        await new Promise(r => setTimeout(r, 750));
+        return { text: generateDemoReply(agent, windowedHistory[windowedHistory.length - 1].text, imageObj), meta: 'Demo Mode' };
+      }
+
+      const [primaryProv, primaryModel] = agent.modelChoice.split(':');
+      const s = state.settings;
+
+      // Build ordered candidate chain (Primary first, then fallbacks if enabled)
+      const candidates = [];
+      const addCandidate = (prov, mod, key) => {
+        if (key && key.trim()) candidates.push({ prov, mod, key: key.trim() });
+      };
+
+      if (primaryProv === 'gemini') addCandidate('gemini', primaryModel, s.geminiKey);
+      if (primaryProv === 'groq') addCandidate('groq', primaryModel, s.groqKey);
+      if (primaryProv === 'openrouter') addCandidate('openrouter', primaryModel, s.openRouterKey);
+
+      if (s.autoFallback) {
+        if (primaryProv !== 'gemini') addCandidate('gemini', 'gemini-2.5-flash', s.geminiKey);
+        if (primaryProv !== 'groq') addCandidate('groq', imageObj ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile', s.groqKey);
+        if (primaryProv !== 'openrouter') addCandidate('openrouter', 'google/gemini-2.5-flash', s.openRouterKey);
+      }
+
+      if (candidates.length === 0) {
+        throw new Error(`API Key untuk ${primaryProv.toUpperCase()} belum diisi dan Auto-Fallback tidak memiliki cadangan.`);
+      }
+
+      const systemPrompt = buildFullSystemPrompt(agent);
+      const errors = [];
+
+      for (let i = 0; i < candidates.length; i++) {
+        const c = candidates[i];
+        try {
+          let replyText = '';
+          if (c.prov === 'gemini') {
+            replyText = await callGeminiAPI(c.key, c.mod, systemPrompt, windowedHistory, imageObj);
+          } else if (c.prov === 'groq') {
+            replyText = await callOpenAICompatibleAPI('https://api.groq.com/openai/v1/chat/completions', c.key, c.mod, systemPrompt, windowedHistory, imageObj);
+          } else if (c.prov === 'openrouter') {
+            replyText = await callOpenAICompatibleAPI('https://openrouter.ai/api/v1/chat/completions', c.key, c.mod, systemPrompt, windowedHistory, imageObj, {
+              'HTTP-Referer': window.location.href,
+              'X-Title': 'Virtual Office AI'
+            });
+          }
+          const fallbackTag = i > 0 ? ` (Auto-Fallback → ${c.prov.toUpperCase()})` : '';
+          return { text: replyText, meta: `${c.mod}${fallbackTag}` };
+        } catch (err) {
+          errors.push(`${c.prov.toUpperCase()}: ${err.message}`);
+        }
+      }
+
+      throw new Error(errors.join(' | '));
+    }
+
+    async function sendChatMessage() {
+      if (isGenerating) return;
+      const text = chatInput.value.trim();
+      if (!text && !pendingImage) return;
+
+      const agent = state.agents[state.activeAgentId];
+      const modelMeta = MODEL_CATALOG.find(m => m.id === agent.modelChoice);
+      if (pendingImage && modelMeta && !modelMeta.vision && hasAnyApiKey()) {
+        showToast(`Model ${modelMeta.label} khusus teks. Gunakan model Vision atau aktifkan Auto-Fallback.`, 'warning');
+      }
+
+      const attachedImg = pendingImage ? { ...pendingImage } : null;
+      clearPendingImage();
+      chatInput.value = '';
+      chatInput.style.height = 'auto';
+
+      // Append user message
+      agent.messages.push({
+        id: 'u-' + Date.now(),
+        role: 'user',
+        text: text || '(Mengirim gambar)',
+        imageUrl: attachedImg ? attachedImg.dataUrl : null,
+        ts: Date.now()
+      });
+
+      // Set Agent Working State & Bubble
+      isGenerating = true;
+      document.getElementById('sendBtn').disabled = true;
+      agentStates[agent.id].status = 'WORKING';
+      agentStates[agent.id].bubble = 'Sedang mengetik...';
+      agentStates[agent.id].bubbleTimer = 30;
+      renderChatMessages();
+      playTone(580, 0.06, 'triangle');
+
+      // Apply Sliding Window Context Management (last N messages)
+      const winSize = Math.max(4, Math.min(30, Number(state.settings.contextWindow) || 12));
+      const windowedHistory = agent.messages.slice(-winSize);
+
+      try {
+        const result = await executeMultiProviderCall(agent, windowedHistory, attachedImg);
+        const msgObj = {
+          id: 'a-' + Date.now(),
+          role: 'assistant',
+          text: result.text,
+          meta: result.meta,
+          ts: Date.now()
+        };
+        agent.messages.push(msgObj);
+        agentStates[agent.id].bubble = 'Selesai! ✓';
+        agentStates[agent.id].bubbleTimer = 3.2;
+        playTone(760, 0.09, 'sine');
+
+        // Optional One-Way Auto-Forward to Telegram
+        if (state.settings.telegramAutoForward && state.settings.telegramToken && state.settings.telegramChatId) {
+          pushToTelegram(agent.name, result.text, true);
+        }
+      } catch (err) {
+        agent.messages.push({
+          id: 'err-' + Date.now(),
+          role: 'assistant',
+          text: `⚠️ **Gagal memproses permintaan:**\n\`${err.message}\``,
+          meta: 'Error',
+          ts: Date.now()
+        });
+        agentStates[agent.id].bubble = 'Terjadi error!';
+        agentStates[agent.id].bubbleTimer = 3.5;
+        playTone(240, 0.14, 'sawtooth');
+      } finally {
+        isGenerating = false;
+        document.getElementById('sendBtn').disabled = false;
+        agentStates[agent.id].status = 'IDLE';
+        saveState();
+        renderChatMessages();
+      }
+    }
+
+    function clearActiveChat() {
+      const agent = state.agents[state.activeAgentId];
+      agent.messages = [{
+        id: 'clr-' + Date.now(),
+        role: 'assistant',
+        text: `Riwayat chat **${agent.name}** dibersihkan. Siap menerima tugas baru!`,
+        ts: Date.now()
+      }];
+      saveState();
+      renderChatMessages();
+      showToast('Riwayat chat dibersihkan.', 'info');
+    }
+
+    // =========================================================================
+    // 8. RICH MARKDOWN RENDERER & ONE-CLICK COPY
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    const codeCopyRegistry = {};
+    function renderMarkdown(rawText) {
+      let text = escapeHtml(rawText || '');
+
+      // Extract fenced code blocks first
+      const codeBlocks = [];
+      text = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        const copyId = 'cb-' + Math.random().toString(36).slice(2, 9);
+        // Decode entities for raw clipboard copy
+        const rawCode = code.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+        codeCopyRegistry[copyId] = rawCode;
+        codeBlocks.push(`
+          <pre><div class="flex items-center justify-between px-3 py-1.5 bg-slate-900 border-b border-slate-800 text-[10px] font-mono text-slate-400">
+            <span>${lang || 'code'}</span>
+            <button onclick="copyRegisteredCode('${copyId}', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white transition">Copy Code</button>
+          </div><code class="block p-3 font-mono text-xs text-slate-200 leading-relaxed">${code}</code></pre>
+        `);
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+
+      // Inline code
+      text = text.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+      // Bold & Italic
+      text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+      // Line-by-line block parsing (Headings, Lists, Blockquotes, Paragraphs)
+      const lines = text.split('\n');
+      let out = '';
+      let inUl = false, inOl = false;
+
+      const closeLists = () => {
+        if (inUl) { out += '</ul>'; inUl = false; }
+        if (inOl) { out += '</ol>'; inOl = false; }
+      };
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('@@CODEBLOCK_')) {
+          closeLists();
+          out += trimmed;
+        } else if (/^###\s+/.test(trimmed)) {
+          closeLists();
+          out += `<h3>${trimmed.replace(/^###\s+/, '')}</h3>`;
+        } else if (/^##\s+/.test(trimmed)) {
+          closeLists();
+          out += `<h2>${trimmed.replace(/^##\s+/, '')}</h2>`;
+        } else if (/^#\s+/.test(trimmed)) {
+          closeLists();
+          out += `<h1>${trimmed.replace(/^#\s+/, '')}</h1>`;
+        } else if (/^>\s+/.test(trimmed)) {
+          closeLists();
+          out += `<blockquote>${trimmed.replace(/^>\s+/, '')}</blockquote>`;
+        } else if (/^[-*]\s+/.test(trimmed)) {
+          if (inOl) { out += '</ol>'; inOl = false; }
+          if (!inUl) { out += '<ul>'; inUl = true; }
+          out += `<li>${trimmed.replace(/^[-*]\s+/, '')}</li>`;
+        } else if (/^\d+\.\s+/.test(trimmed)) {
+          if (inUl) { out += '</ul>'; inUl = false; }
+          if (!inOl) { out += '<ol>'; inOl = true; }
+          out += `<li>${trimmed.replace(/^\d+\.\s+/, '')}</li>`;
+        } else if (trimmed === '') {
+          closeLists();
+        } else {
+          closeLists();
+          out += `<p>${trimmed}</p>`;
+        }
+      }
+      closeLists();
+
+      codeBlocks.forEach((blk, idx) => {
+        out = out.replace(`@@CODEBLOCK_${idx}@@`, blk);
+      });
+
+      return out;
+    }
+
+    function copyToClipboard(text, triggerBtn) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        if (triggerBtn) {
+          const orig = triggerBtn.textContent;
+          triggerBtn.textContent = '✓ Copied';
+          setTimeout(() => { triggerBtn.textContent = orig; }, 1400);
+        }
+        showToast('Teks disalin ke clipboard!', 'success');
+      } catch (_) {
+        showToast('Gagal menyalin teks.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copyRegisteredCode(copyId, btn) {
+      if (codeCopyRegistry[copyId] !== undefined) {
+        copyToClipboard(codeCopyRegistry[copyId], btn);
+      }
+    }
+
+    function copyMessageById(msgId, btn) {
+      const agent = state.agents[state.activeAgentId];
+      const msg = agent.messages.find(m => m.id === msgId);
+      if (msg) copyToClipboard(msg.text, btn);
+    }
+
+    function renderChatMessages() {
+      const agent = state.agents[state.activeAgentId];
+      const container = document.getElementById('chatMessages');
+
+      let html = agent.messages.map(m => {
+        if (m.role === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[85%] rounded-2xl rounded-br-sm bg-indigo-600 text-white px-3.5 py-2.5 text-xs sm:text-sm shadow">
+                ${m.imageUrl ? `<img src="${m.imageUrl}" class="max-h-44 rounded-lg mb-2 border border-indigo-400/40" />` : ''}
+                <p class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.text)}</p>
+              </div>
+            </div>
+          `;
+        } else {
+          return `
+            <div class="flex justify-start">
+              <div class="w-full max-w-[95%] rounded-2xl rounded-bl-sm bg-office-card border border-office-border px-3.5 py-2.5 text-xs sm:text-sm shadow">
+                <div class="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-slate-700/60 text-[10px]">
+                  <span class="font-mono font-bold" style="color:${agent.accent}">${agent.name} ${m.meta ? `<span class="text-slate-400 font-normal">• ${escapeHtml(m.meta)}</span>` : ''}</span>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="sendMessageToTelegram('${m.id}')" title="Kirim ke Bot Telegram" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 transition">✈️ Telegram</button>
+                    <button onclick="copyMessageById('${m.id}', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">📋 Copy</button>
+                  </div>
+                </div>
+                <div class="md-body text-slate-200">${renderMarkdown(m.text)}</div>
+              </div>
+            </div>
+          `;
+        }
+      }).join('');
+
+      if (isGenerating) {
+        html += `
+          <div class="flex justify-start">
+            <div class="rounded-2xl bg-office-card border border-indigo-500/40 px-3.5 py-2.5 text-xs text-indigo-300 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>
+              <span>${agent.name} sedang memproses tugas...</span>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // =========================================================================
+    // 9. ONE-WAY TELEGRAM BOT INTEGRATION (VO AI -> TELEGRAM)
+    // =========================================================================
+    async function pushToTelegram(agentName, messageText, silent = false) {
+      const token = state.settings.telegramToken.trim();
+      const chatId = state.settings.telegramChatId.trim();
+      if (!token || !chatId) {
+        if (!silent) {
+          showToast('Isi Bot Token & Chat ID Telegram dulu di Settings → Bot Telegram.', 'warning');
+          openSettingsModal('telegram');
+        }
+        return false;
+      }
+
+      const payloadText = `🏢 *Virtual Office AI — ${agentName}*\n\n${messageText}`.slice(0, 4000);
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: payloadText
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.description || 'Telegram API Error');
+        if (!silent) showToast('Berhasil dikirim ke Telegram! ✈️', 'success');
+        return true;
+      } catch (err) {
+        if (!silent) showToast(`Gagal kirim Telegram: ${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    function sendMessageToTelegram(msgId) {
+      const agent = state.agents[state.activeAgentId];
+      const msg = agent.messages.find(m => m.id === msgId);
+      if (msg) pushToTelegram(agent.name, msg.text, false);
+    }
+
+    async function testTelegramConnection() {
+      const token = document.getElementById('cfgTgToken').value.trim();
+      const chatId = document.getElementById('cfgTgChatId').value.trim();
+      const statusEl = document.getElementById('tgTestStatus');
+      if (!token || !chatId) {
+        statusEl.textContent = '⚠️ Isi Bot Token & Chat ID dulu.';
+        return;
+      }
+      statusEl.textContent = 'Mengirim...';
+      state.settings.telegramToken = token;
+      state.settings.telegramChatId = chatId;
+      const ok = await pushToTelegram('SYSTEM TEST', 'Halo! Koneksi Virtual Office AI ke Bot Telegram berhasil terhubung ✅', true);
+      statusEl.textContent = ok ? '✅ Terkirim ke Telegram!' : '❌ Gagal (cek Token/Chat ID)';
+    }
+
+    // =========================================================================
+    // 10. MODALS: SETTINGS, MEMORY, AVATAR CUSTOMIZER, BACKUP, PIN, MOBILE TABS
+    // =========================================================================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function switchSettingsTab(tabName) {
+      document.querySelectorAll('.stab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`stab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.stab-btn').forEach(b => {
+        const active = b.dataset.stab === tabName;
+        b.classList.toggle('border-indigo-500', active);
+        b.classList.toggle('text-indigo-300', active);
+        b.classList.toggle('border-transparent', !active);
+        b.classList.toggle('text-slate-400', !active);
+      });
+    }
+
+    function openSettingsModal(initialTab = 'apis') {
+      const s = state.settings;
+      document.getElementById('cfgGeminiKey').value = s.geminiKey;
+      document.getElementById('cfgGroqKey').value = s.groqKey;
+      document.getElementById('cfgOpenRouterKey').value = s.openRouterKey;
+      document.getElementById('cfgAutoFallback').checked = s.autoFallback;
+      document.getElementById('cfgWindowSize').value = s.contextWindow;
+
+      document.getElementById('cfgTgToken').value = s.telegramToken;
+      document.getElementById('cfgTgChatId').value = s.telegramChatId;
+      document.getElementById('cfgTgAutoForward').checked = s.telegramAutoForward;
+
+      document.querySelectorAll('input[name="spriteModeRadio"]').forEach(r => {
+        r.checked = r.value === state.spriteMode;
+      });
+      document.getElementById('cfgPinEnabled').checked = state.pinEnabled;
+      document.getElementById('cfgPinCode').value = state.pinCode;
+
+      // Per-agent routing selects
+      const routingHtml = Object.values(state.agents).map(ag => `
+        <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+          <label class="block font-mono font-bold text-[11px] mb-1" style="color:${ag.accent}">${ag.name}</label>
+          <select id="routeModel-${ag.id}" class="w-full bg-office-card border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+            ${MODEL_CATALOG.map(m => `<option value="${m.id}" ${ag.modelChoice === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
+          </select>
+        </div>
+      `).join('');
+      document.getElementById('perAgentRoutingList').innerHTML = routingHtml;
+
+      switchSettingsTab(initialTab);
+      openModal('settingsModal');
+    }
+
+    function saveSettingsFromModal() {
+      state.settings.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
+      state.settings.groqKey = document.getElementById('cfgGroqKey').value.trim();
+      state.settings.openRouterKey = document.getElementById('cfgOpenRouterKey').value.trim();
+      state.settings.autoFallback = document.getElementById('cfgAutoFallback').checked;
+      state.settings.contextWindow = Math.max(4, Math.min(30, Number(document.getElementById('cfgWindowSize').value) || 12));
+
+      state.settings.telegramToken = document.getElementById('cfgTgToken').value.trim();
+      state.settings.telegramChatId = document.getElementById('cfgTgChatId').value.trim();
+      state.settings.telegramAutoForward = document.getElementById('cfgTgAutoForward').checked;
+
+      const selectedMode = document.querySelector('input[name="spriteModeRadio"]:checked')?.value || 'chibi';
+      state.spriteMode = selectedMode;
+      state.pinEnabled = document.getElementById('cfgPinEnabled').checked;
+      const newPin = document.getElementById('cfgPinCode').value.trim();
+      if (/^\d{4}$/.test(newPin)) state.pinCode = newPin;
+
+      Object.values(state.agents).forEach(ag => {
+        const sel = document.getElementById(`routeModel-${ag.id}`);
+        if (sel) ag.modelChoice = sel.value;
+      });
+
+      saveState();
+      updateModeBadge();
+      updateLockButtonVisibility();
+      renderActiveAgentHeader();
+      closeModal('settingsModal');
+      showToast('Pengaturan tersimpan!', 'success');
+    }
+
+    // Shared Memory Modal
+    function openMemoryModal() {
+      document.getElementById('memEnabledInput').checked = state.sharedMemory.enabled;
+      document.getElementById('memContentInput').value = state.sharedMemory.content;
+      openModal('memoryModal');
+    }
+
+    function saveSharedMemory() {
+      state.sharedMemory.enabled = document.getElementById('memEnabledInput').checked;
+      state.sharedMemory.content = document.getElementById('memContentInput').value;
+      document.getElementById('memoryStatusDot').className = `w-1.5 h-1.5 rounded-full ${state.sharedMemory.enabled ? 'bg-emerald-400' : 'bg-slate-500'}`;
+      saveState();
+      closeModal('memoryModal');
+      playTone(680, 0.08, 'sine');
+      showToast('Global Shared Memory diperbarui!', 'success');
+    }
+
+    // Agent Portrait & Base Prompt Customizer
+    function openAgentCustomizeModal() {
+      const container = document.getElementById('agentCustomCards');
+      container.innerHTML = Object.values(state.agents).map(ag => `
+        <div class="p-3.5 rounded-xl bg-office-card border border-office-border space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="font-bold text-white">${ag.name}</span>
+              <span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${ag.gender === 'female' ? '♀ Perempuan' : '♂ Laki-laki'}</span>
+            </div>
+            <label class="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40 cursor-pointer text-[11px] font-medium">
+              📁 Upload PNG/JPG
+              <input type="file" accept="image/*" class="hidden" onchange="uploadCustomAgentPortrait('${ag.id}', event)" />
+            </label>
+          </div>
+          <textarea onchange="updateAgentBasePrompt('${ag.id}', this.value)" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-[11px] text-slate-200">${escapeHtml(ag.basePrompt)}</textarea>
+        </div>
+      `).join('');
+      openModal('agentCustomizeModal');
+    }
+
+    function uploadCustomAgentPortrait(agentId, event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.agents[agentId].customImage = reader.result;
+        state.spriteMode = 'custom';
+        saveState();
+        loadAllCustomSprites();
+        showToast(`Portrait kustom ${state.agents[agentId].name} diterapkan!`, 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateAgentBasePrompt(agentId, val) {
+      state.agents[agentId].basePrompt = val.trim();
+      saveState();
+    }
+
+    // Backup & Restore JSON
+    function openBackupModal() { openModal('backupModal'); }
+
+    function exportWorkspaceJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `virtual-office-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File backup .json berhasil diunduh!', 'success');
+    }
+
+    function importWorkspaceJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!imported.agents || !imported.settings) throw new Error('Format file tidak valid.');
+          state = { ...structuredClone(DEFAULT_STATE), ...imported };
+          saveState();
+          loadAllCustomSprites();
+          updateModeBadge();
+          selectAgent(state.activeAgentId || 'cs');
+          closeModal('backupModal');
+          showToast('Workspace berhasil dipulihkan dari JSON!', 'success');
+        } catch (err) {
+          showToast('Gagal import JSON: ' + err.message, 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Optional PIN Lock Functions
+    function updateLockButtonVisibility() {
+      document.getElementById('lockNowBtn').classList.toggle('hidden', !state.pinEnabled);
+    }
+    function lockWorkspaceNow() {
+      pinBuffer = '';
+      updatePinDots();
+      document.getElementById('pinError').textContent = '';
+      openModal('pinLockModal');
+    }
+    function updatePinDots() {
+      const dots = document.getElementById('pinDots').children;
+      for (let i = 0; i < 4; i++) {
+        dots[i].className = `w-3 h-3 rounded-full ${i < pinBuffer.length ? 'bg-indigo-400' : 'bg-slate-700'}`;
+      }
+    }
+    function pressPin(d) {
+      if (pinBuffer.length >= 4) return;
+      pinBuffer += d;
+      updatePinDots();
+      playTone(520, 0.04, 'sine');
+      if (pinBuffer.length === 4) {
+        if (pinBuffer === state.pinCode) {
+          closeModal('pinLockModal');
+          playTone(780, 0.1, 'sine');
+        } else {
+          document.getElementById('pinError').textContent = 'PIN salah!';
+          pinBuffer = '';
+          setTimeout(updatePinDots, 300);
+        }
+      }
+    }
+    function clearPin() { pinBuffer = ''; updatePinDots(); }
+    function unlockDemoBypass() { pinBuffer = state.pinCode; pressPin(''); closeModal('pinLockModal'); }
+
+    // Mobile Responsive Tab Switcher
+    function setMobileTab(mode) {
+      const offSec = document.getElementById('officeSection');
+      const chatSec = document.getElementById('chatSection');
+      const btns = {
+        both: document.getElementById('tabBtnOffice'),
+        office: document.getElementById('tabBtnCanvas'),
+        chat: document.getElementById('tabBtnChat')
+      };
+
+      Object.entries(btns).forEach(([k, b]) => {
+        if (k === mode) {
+          b.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition';
+        } else {
+          b.className = 'flex-1 py-1.5 rounded-lg text-xs font-medium bg-office-card text-slate-300 transition';
+        }
+      });
+
+      if (mode === 'both') {
+        offSec.classList.remove('hidden');
+        chatSec.classList.remove('hidden');
+      } else if (mode === 'office') {
+        offSec.classList.remove('hidden');
+        chatSec.classList.add('hidden');
+      } else {
+        offSec.classList.add('hidden');
+        chatSec.classList.remove('hidden');
+      }
+      setTimeout(resizeOfficeCanvas, 30);
+    }
+
+    // Toast Helper
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+        info: 'bg-slate-900/95 border-indigo-500/50 text-slate-200'
+      };
+      el.className = `px-3.5 py-2 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-opacity duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 11. INITIALIZATION
+    // =========================================================================
+    window.onload = function () {
+      document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('memoryStatusDot').className = `w-1.5 h-1.5 rounded-full ${state.sharedMemory.enabled ? 'bg-emerald-400' : 'bg-slate-500'}`;
+      updateModeBadge();
+      updateLockButtonVisibility();
+      if (state.pinEnabled) lockWorkspaceNow();
+
+      loadAllCustomSprites();
+      selectAgent(state.activeAgentId || 'cs');
+      resizeOfficeCanvas();
+      requestAnimationFrame(officeLoop);
+    };
+  </script>
+</body>
+</html>
